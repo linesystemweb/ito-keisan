@@ -656,7 +656,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-11-30 v53';
+  const APP_VER     = '2026-11-30 v54';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -1004,7 +1004,9 @@
                + '　' + moneyStr(orderTotals(order));
     const out = [head, (p ? (+p.month) : '今') + '月の発注'].concat(shown);
     if(omit > 0) out.push('…ほか' + omit + '件');
-    out.push('合計 ' + mine.length + '件　' + yen(total) + (totalUsd ? '＋' + usd(totalUsd) : ''));
+    // ドル建て分は1ドル160円で円に直し、合計は円ひとつで出す
+    out.push('合計 ' + mine.length + '件　' + yen(total + Math.round(totalUsd*USD_JPY_APPROVAL))
+      + (totalUsd ? '（うちドル建て ' + usd(totalUsd) + ' を1ドル' + USD_JPY_APPROVAL + '円で換算）' : ''));
     return out.join('\n');
   }
   function historyFor(hit){
