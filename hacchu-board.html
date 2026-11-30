@@ -656,7 +656,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-11-30 v52';
+  const APP_VER     = '2026-11-30 v53';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -2931,7 +2931,8 @@
     }
   };
   ['l-staff','l-sup','l-status'].forEach(id => el(id).onchange = renderList);
-  el('listBody').addEventListener('click', e=>{ const id = e.target.dataset.open; if(id) renderDetail(id); });
+  // 一覧が長いと詳細は画面のずっと下に出るので、開いたら詳細までスクロールする
+  el('listBody').addEventListener('click', e=>{ const id = e.target.dataset.open; if(id){ renderDetail(id); const c = el('detailCard'); if(c) c.scrollIntoView({behavior:'smooth', block:'start'}); } });
   // 登録したあとで数量や単価を直す
   async function saveFix(oid){
     const o = orders.find(x=>x.id===oid); if(!o) return;
