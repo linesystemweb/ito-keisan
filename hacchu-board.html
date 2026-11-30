@@ -293,6 +293,7 @@
         <div class="stat" style="min-width:150px"><span class="tiny muted">税抜小計</span><b id="totNet">¥0</b></div>
         <div class="stat" style="min-width:150px"><span class="tiny muted">消費税 10%</span><b id="totTax">¥0</b></div>
         <div class="stat" style="min-width:160px"><span class="tiny muted">税込合計</span><b id="totGross">¥0</b></div>
+        <div class="stat" id="totUsdBox" hidden style="min-width:170px"><span class="tiny muted">ドル建て合計</span><b id="totUsd">US$0.00</b><span class="tiny muted" id="totUsdYen"></span></div>
       </div>
       <div id="apReqBox" hidden style="margin-top:14px;border:1px solid var(--warn);background:var(--warn-soft);border-radius:10px;padding:12px 14px">
         <div class="row" style="gap:8px;align-items:baseline">
@@ -588,6 +589,10 @@
   let M = { items: [], suppliers: [], staff: [] };   // 保管サーバから受け取る
   const yen = n => (n==null||isNaN(n)) ? '—' : '¥' + Math.round(n).toLocaleString('ja-JP');
   const numf = n => (n==null||isNaN(n)) ? '' : Number(n).toLocaleString('ja-JP');
+  // ドル建ての金額はセントまで出す（例 US$127.50）
+  const usd = n => (n==null||isNaN(n)) ? '—' : 'US$' + Number(n).toLocaleString('ja-JP', {minimumFractionDigits:2, maximumFractionDigits:2});
+  // 承認が要るかを決めるときだけ使う換算レート（1ドル＝160円）。支払予定の円換算は入荷時のレートを使う。
+  const USD_JPY_APPROVAL = 160;
   // 入力欄の数字。打ちながら3桁ごとにカンマを入れ、読むときは外す。
   const numIn = v => parseFloat(String(v==null?'':v).replace(/,/g, ''));
   function commaStr(v){
@@ -651,7 +656,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-11-17 v51';
+  const APP_VER     = '2026-11-30 v52';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -960,10 +965,15 @@
       + (basis.length ? `<div style="margin-top:4px"><strong>単価の根拠</strong><div class="muted" style="white-space:pre-line">${esc(basis.join('\n'))}</div></div>` : '')
       + '</div>';
   }
+  // 円とドルが混ざる注文の金額表示（ドルだけなら US$、両方なら ¥…＋US$…）
+  function moneyStr(t){
+    if(t.usd && !t.net) return usd(t.usd);
+    return yen(t.gross) + (t.usd ? '＋' + usd(t.usd) : '');
+  }
   function approvalMessage(o){
     const t = orderTotals(o);
     const lines = ['🔔 承認をお願いします',
-      o.no + '　' + o.supplier + '　' + yen(t.gross) + '（税込）　' + o.lines.length + '明細',
+      o.no + '　' + o.supplier + '　' + moneyStr(t) + (t.usd ? '（円換算 約' + yen(t.approvalYen) + '・1ドル' + USD_JPY_APPROVAL + '円）' : '（税込）') + '　' + o.lines.length + '明細',
       '発注者 ' + o.staff + (o.due ? '　' + (/^\d{4}-\d{2}-\d{2}$/.test(o.due) ? '希望納期 ' + jdate(o.due) : o.due) : '')];
     if(o.reason) lines.push('【理由】' + o.reason);
     if((o.refs||[]).length) lines.push('【根拠資料】' + o.refs.join('  '));
@@ -981,20 +991,20 @@
     if(!isTestSupplier(order) && !mine.some(o => o.id === order.id)) mine.push(order);
     mine.sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))
                      || String(a.no || '').localeCompare(String(b.no || '')));
-    let total = 0;
+    let total = 0, totalUsd = 0;
     const rows = mine.map(o => {
-      const g = orderTotals(o).gross;
-      total += g;
+      const tt = orderTotals(o);
+      total += tt.gross; totalUsd += tt.usd;
       const d = String(o.date || '').slice(5).replace('-', '/');
-      return d + '　' + (o.no || '（番号待ち）') + '　' + o.supplier + '　' + yen(g);
+      return d + '　' + (o.no || '（番号待ち）') + '　' + o.supplier + '　' + moneyStr(tt);
     });
     const shown = rows.length > 20 ? rows.slice(-20) : rows;   // 多いときは新しい20件
     const omit  = rows.length - shown.length;
     const head = (headline || '注文書が増えました') + '　' + (order.no || '') + '　' + order.supplier
-               + '　' + yen(orderTotals(order).gross);
+               + '　' + moneyStr(orderTotals(order));
     const out = [head, (p ? (+p.month) : '今') + '月の発注'].concat(shown);
     if(omit > 0) out.push('…ほか' + omit + '件');
-    out.push('合計 ' + mine.length + '件　' + yen(total));
+    out.push('合計 ' + mine.length + '件　' + yen(total) + (totalUsd ? '＋' + usd(totalUsd) : ''));
     return out.join('\n');
   }
   function historyFor(hit){
@@ -1055,7 +1065,7 @@
       const amt = lineAmount(ln);
       return `<tr><td class="rowno" data-l="">${i+1}行目</td>${cells}
         <td data-l="マスタに登録" style="text-align:center"><input type="checkbox" data-i="${i}" data-k="register" ${ln.register?'checked':''} style="width:auto" title="マスタに仮登録する"></td>
-        <td class="num" data-l="金額">${ln.cur==='USD' ? (amt?('US$'+amt.toLocaleString('ja-JP')):'—') : yen(amt)}</td>
+        <td class="num" data-l="金額">${ln.cur==='USD' ? (amt!=null?usd(amt):'—') : yen(amt)}</td>
         <td class="delcell"><button class="btn quiet small" data-del="${i}">削除</button></td></tr>`;
     }).join(''));
     totals();
@@ -1066,17 +1076,22 @@
     return Math.round(q*p*100)/100;
   }
   function totals(){
-    let qty=0, net=0;
+    let qty=0, net=0, usdSum=0;
     lines.forEach(ln=>{
       const q=numIn(ln.qty); if(!isNaN(q)) qty+=q;
-      const a=lineAmount(ln); if(a!=null && ln.cur!=='USD') net+=a;
+      const a=lineAmount(ln);
+      if(a!=null){ if(ln.cur==='USD') usdSum+=a; else net+=a; }
     });
+    usdSum = Math.round(usdSum*100)/100;
     const tax = Math.floor(net*0.1);
     el('totQty').textContent = numf(qty);
     el('totNet').textContent = yen(net);
     el('totTax').textContent = yen(tax);
     el('totGross').textContent = yen(net+tax);
-    refreshApReq(net + tax);
+    el('totUsdBox').hidden = !usdSum;
+    el('totUsd').textContent = usd(usdSum);
+    el('totUsdYen').textContent = usdSum ? '円換算 約' + yen(Math.round(usdSum*USD_JPY_APPROVAL)) + '（1ドル' + USD_JPY_APPROVAL + '円）' : '';
+    refreshApReq(net + tax + Math.round(usdSum*USD_JPY_APPROVAL));
   }
   // 承認が要る金額になったら、理由と根拠資料の欄を出す
   function refreshApReq(gross){
@@ -1088,7 +1103,7 @@
     if(need){
       const money = th >= 10000 ? (th/10000) + '万円' : th.toLocaleString('ja-JP') + '円';
       el('apReqWhy').textContent = th > 0
-        ? '税込' + money + 'を超えるので、' + approverLabel() + 'の承認待ちになります。'
+        ? '税込' + money + '（ドル建ては1ドル' + USD_JPY_APPROVAL + '円で換算）を超えるので、' + approverLabel() + 'の承認待ちになります。'
         : 'この設定では全件が承認待ちになります。';
     }
   }
@@ -1649,7 +1664,10 @@
       const amt = (l.qty||0)*p;
       if(l.cur==='USD') usd+=amt; else net+=amt;
     });
-    return {net, tax:Math.floor(net*0.1), gross:net+Math.floor(net*0.1), usd, unknown};
+    usd = Math.round(usd*100)/100;
+    const gross = net+Math.floor(net*0.1);
+    // 承認の判定用：円の税込合計＋ドル建て分を円に換算した額
+    return {net, tax:Math.floor(net*0.1), gross, usd, unknown, approvalYen: gross + Math.round(usd*USD_JPY_APPROVAL)};
   }
   function remaining(l){
     const got = (l.recv||[]).reduce((a,r)=>a+(r.q||0),0);
@@ -1676,7 +1694,7 @@
       const t = orderTotals(o), st = orderStatus(o);
       return `<tr><td>${esc(o.no)}</td><td>${esc(o.subNo||'')}</td><td>${esc(jdate(o.date))}</td><td>${esc(o.staff)}</td><td>${esc(o.supplier)}</td>
         <td class="tiny muted">${esc(o.memo||'')}</td>
-        <td class="num">${o.lines.length}</td><td class="num">${yen(t.gross)}${t.usd?` <span class="tiny muted">+US$${numf(Math.round(t.usd))}</span>`:''}</td>
+        <td class="num">${o.lines.length}</td><td class="num">${t.usd && !t.net ? usd(t.usd) : yen(t.gross) + (t.usd?` <span class="tiny muted">+${usd(t.usd)}</span>`:'')}</td>
         <td>${o.status==='pending'?'<span class="pill warn">承認待ち</span>':o.status==='rejected'?'<span class="pill bad">差し戻し</span>':
           o.status==='cancelled'?'<span class="pill bad">取消</span>':
           (st==='open'?'<span class="pill warn">未入荷あり</span>':'<span class="pill ok">入荷完了</span>')}
@@ -1791,7 +1809,7 @@
       }</datalist>
       <div class="row" style="margin-top:6px"><button class="btn quiet small" data-addrow="${esc(o.id)}">行を足す</button>
         <span class="tiny muted">商品コードを入れて次の欄に移ると、品名・規格・単価が入ります。</span></div>` : ''}
-      <div class="row" style="margin-top:10px"><span class="tiny muted">税抜 ${yen(t.net)}／消費税 ${yen(t.tax)}／税込 ${yen(t.gross)}${t.usd?`／US$${numf(Math.round(t.usd))}`:''}</span></div>`;
+      <div class="row" style="margin-top:10px"><span class="tiny muted">税抜 ${yen(t.net)}／消費税 ${yen(t.tax)}／税込 ${yen(t.gross)}${t.usd?`／${usd(t.usd)}`:''}</span></div>`;
     el('detailCard').hidden = false;
     el('sheetBtn').onclick = ()=>{ showSheet(o); switchTab('new'); window.scrollTo({top:document.body.scrollHeight}); };
   }
@@ -2421,7 +2439,7 @@
   function needsApproval(order){
     if(!settings.useApproval) return false;
     const th = Number(settings.threshold) || 0;
-    return th <= 0 || orderTotals(order).gross > th;
+    return th <= 0 || orderTotals(order).approvalYen > th;
   }
   function pendingOrders(){ return orders.filter(o => o.status === 'pending'); }
   function renderApprovals(){
@@ -2433,7 +2451,7 @@
     el('apBody').innerHTML = pend.map(o=>{
       const t = orderTotals(o);
       return `<tr><td>${esc(o.no)}</td><td>${esc(jdate(o.date))}</td><td>${esc(o.staff)}</td><td>${esc(o.supplier)}</td>
-        <td class="num">${o.lines.length}</td><td class="num">${yen(t.gross)}</td>
+        <td class="num">${o.lines.length}</td><td class="num">${esc(moneyStr(t))}</td>
         <td class="tiny muted">${esc(jdatetime(o.requestedAt))}</td>
         <td><div class="row" style="gap:5px">
           <button class="btn small" data-approve="${esc(o.id)}">承認</button>
@@ -2483,7 +2501,7 @@
       // 承認のお知らせは出さない。送信できたときに1通だけ通知する。
       el('ap-msg').textContent = `発注 ${o.no} を承認しました。このあと自動で送信され、送信できたらTeamsにお知らせが届きます。`;
     } else {
-      const line = `↩️ 発注 ${o.no}（${o.supplier}・${yen(t.gross)}）を ${who} が差し戻しました。${o.staff}さん、内容を見直してください。`;
+      const line = `↩️ 発注 ${o.no}（${o.supplier}・${moneyStr(t)}）を ${who} が差し戻しました。${o.staff}さん、内容を見直してください。`;
       const sent = await notify(line);
       el('ap-msg').textContent = sent ? 'Teamsに通知しました。' : (settings.chatId ? '通知を送れませんでした。' : '差し戻しました。');
     }
@@ -2789,7 +2807,7 @@
     const first = opt.first !== false, last = opt.last !== false;
     const MD = docStyle(base || 14);
     const sup = suppliers().find(s=>s.n===o.supplier) || {full:o.supplier};
-    let net = 0, askPrice = 0;
+    let net = 0, usdNet = 0, askPrice = 0;
     const hasPack = o.lines.some(l=>String(l.pack||'').trim());
     const hasDue  = o.lines.some(l=>String(l.due||'').trim());
     const head = [['No','c',4],['商品コード','l',19],['商品名','l',27],['規格','l',12]]
@@ -2802,7 +2820,7 @@
     o.lines.filter(l=>l.name).forEach(l=>{
       const p = l.priceFixed ?? l.price;
       const amt = (l.qty!=null && p!=null) ? l.qty*p : null;
-      if(amt!=null && l.cur!=='USD') net += amt;
+      if(amt!=null){ if(l.cur==='USD') usdNet += amt; else net += amt; }
       if(p==null) askPrice++;
     });
     const rows = (opt.lines || o.lines.filter(l=>l.name)).map(l=>{
@@ -2814,7 +2832,7 @@
         + (hasPack?`<td style="${MD.tdc}">${esc(l.pack||'')}</td>`:'')
         + `<td style="${MD.tdr}">${numf(l.qty)}</td><td style="${MD.tdn}">${esc(l.unit||'')}</td>`
         + `<td style="${MD.tdr}">${p==null?'ご提示ください':(l.cur==='USD'?'US$':'¥')+numf(p)}</td>`
-        + `<td style="${MD.tdr}">${amt==null?'—':(l.cur==='USD'?'US$':'¥')+numf(Math.round(amt))}</td>`
+        + `<td style="${MD.tdr}">${amt==null?'—':(l.cur==='USD'?usd(amt):'¥'+numf(Math.round(amt)))}</td>`
         + (hasDue?`<td style="${MD.tdc}">${esc(l.due||'')}</td>`:'') + '</tr>';
     }).join('');
     const tax = Math.floor(net*0.1);
@@ -2847,8 +2865,13 @@
       + `<table width="100%" style="border-collapse:collapse;table-layout:fixed;margin-top:.5em"><tr>${ths}</tr>${rows}</table>`
       + (last
         ? `<table width="100%" style="border-collapse:collapse;margin-top:.6em"><tr><td align="right" style="padding:0;text-align:right">`
-          + `税抜小計 ${yen(net)}<br>消費税 10% ${yen(tax)}<br>`
-          + `<span style="display:inline-block;border:2px solid #000;padding:.35em .8em;margin-top:.35em;font-weight:bold;font-size:1.3em">税込合計 ${yen(net+tax)}</span>`
+          + ((net || !usdNet)
+              ? `税抜小計 ${yen(net)}<br>消費税 10% ${yen(tax)}<br>`
+                + `<span style="display:inline-block;border:2px solid #000;padding:.35em .8em;margin-top:.35em;font-weight:bold;font-size:1.3em">税込合計 ${yen(net+tax)}</span>`
+              : '')
+          + (usdNet
+              ? ((net ? '<br>' : '') + `<span style="display:inline-block;border:2px solid #000;padding:.35em .8em;margin-top:.35em;font-weight:bold;font-size:1.3em">合計 ${usd(Math.round(usdNet*100)/100)}</span>`)
+              : '')
           + (askPrice?`<br><span style="font-size:12px">※単価未定の明細が${askPrice}行あります。上記合計は確定ではありません。</span>`:'')
           + `</td></tr></table>`
           + `<p style="text-align:center;margin-top:.8em">納品書及び送り状に発注者名を明記してください。</p>`
