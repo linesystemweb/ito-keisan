@@ -46,6 +46,12 @@
     padding:7px 13px;border-radius:999px;cursor:pointer}
   nav.tabs button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
   nav.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  nav.subtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;position:sticky;top:0;z-index:5;
+    background:var(--bg,#f6f7f9);padding:6px 0}
+  nav.subtabs button{font:inherit;font-size:14px;font-weight:500;background:var(--surface);border:1px solid var(--line);color:var(--muted);
+    padding:6px 14px;border-radius:8px;cursor:pointer}
+  nav.subtabs button[aria-selected="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+  nav.subtabs .cnt{font-size:12px;opacity:.8;margin-left:4px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
   .card + .card{margin-top:14px}
   .grid{display:grid;gap:12px}
@@ -203,8 +209,8 @@
       <h2>よくあるつまずき</h2>
       <ul class="compact">
         <li><strong>開くとサインインを求められる</strong>…会社のMicrosoftアカウント（@linesystem.jp）で入ってください。一度入れば次から自動で開きます。アプリのインストールは要りません。</li>
-        <li><strong>自分の名前が選べない</strong>…「マスタ」の担当者に追加してください。</li>
-        <li><strong>単価が出ない／古い</strong>…「マスタ」の品目で単価と時点を更新できます。履歴は残ります。</li>
+        <li><strong>自分の名前が選べない</strong>…<a href="#" data-goto="staff">「マスタ」の担当者</a>に追加してください。</li>
+        <li><strong>単価が出ない／古い</strong>…<a href="#" data-goto="item">「マスタ」の商品</a>で単価と時点を更新できます。履歴は残ります。</li>
         <li><strong>間違えて登録した</strong>…消す操作は用意していません。南出までご連絡ください。</li>
         <li><strong>スマホで試すとき</strong>…明細は1品ずつカードで表示されます。作成はパソコンのほうが早いので、外からは「発注一覧」と「入荷消し込み」の確認にお使いください。</li>
       </ul>
@@ -485,6 +491,12 @@
 
   <!-- ============ マスタ ============ -->
   <section id="pane-master" hidden>
+    <nav class="subtabs" role="tablist" aria-label="マスタの種類">
+      <button role="tab" id="mtab-item" data-mtab="item" aria-selected="true">商品（品目）<span class="cnt" id="mcnt-item"></span></button>
+      <button role="tab" id="mtab-sup" data-mtab="sup" aria-selected="false">発注先（仕入先）<span class="cnt" id="mcnt-sup"></span></button>
+      <button role="tab" id="mtab-staff" data-mtab="staff" aria-selected="false">担当者<span class="cnt" id="mcnt-staff"></span></button>
+    </nav>
+    <div id="mgrp-item">
     <div class="card">
       <div class="row">
         <h2 style="margin:0">品目マスタ</h2>
@@ -493,7 +505,29 @@
         <select id="m-cat" style="max-width:150px;margin-left:auto"><option value="">区分すべて</option><option>YGK商品</option><option>バルク</option><option>巻き</option><option>資材</option><option>針・金具</option><option>ウキ材</option><option>それ以外</option></select>
         <input id="m-q" placeholder="品番・品名で検索" style="max-width:240px">
         <button class="btn quiet small" id="m-csv">CSVで書き出す</button>
+        <button class="btn small" id="niBtn">＋品目を1件追加</button>
         <button class="btn quiet small" id="miBtn">単価表を貼り付けて取り込む</button>
+      </div>
+      <div id="niWrap" hidden style="margin-top:10px;border:1px solid #d7dbe0;border-radius:8px;padding:10px">
+      <h3 style="margin:0 0 8px">品目を追加</h3>
+    <div class="grid g3">
+        <label class="field"><span>仕入先</span><select id="ni-sup"></select></label>
+        <label class="field"><span>商品コード（空ならTMP番号）</span><input id="ni-code"></label>
+        <label class="field"><span>商品名</span><input id="ni-name"></label>
+        <label class="field"><span>サイズ・号数</span><input id="ni-size"></label>
+        <label class="field"><span>色</span><input id="ni-color"></label>
+        <label class="field"><span>形態</span><input id="ni-form"></label>
+        <label class="field"><span>単位</span><input id="ni-unit" placeholder="個 / m / kg / pcs"></label>
+        <label class="field"><span>単価</span><input id="ni-price" inputmode="decimal"></label>
+        <label class="field"><span>通貨</span><select id="ni-cur"><option value="JPY">円</option><option value="USD">US$</option></select></label>
+        <label class="field"><span>単価の時点</span><input id="ni-date" type="date"></label>
+        <label class="field"><span>区分</span><select id="ni-cat"><option>YGK商品</option><option>バルク</option><option>巻き</option><option>資材</option><option>針・金具</option><option>ウキ材</option><option>それ以外</option></select></label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="ni-add">マスタに追加</button>
+        <button class="btn quiet small" id="niCancel">閉じる</button>
+        <span class="tiny muted" id="ni-msg"></span>
+      </div>
       </div>
       <div id="miWrap" hidden style="margin-top:10px;border:1px solid #d7dbe0;border-radius:8px;padding:10px">
         <div class="row" style="align-items:flex-end">
@@ -524,27 +558,9 @@
       </div>
       <div class="hint">単価は時点の新しい記録が使われます。値上げの連絡が来たら、その行の「単価を更新」に新しい単価と日付を入れてください。履歴は残ります。</div>
     </div>
-
-    <div class="card">
-      <h2>品目を追加</h2>
-      <div class="grid g3">
-        <label class="field"><span>仕入先</span><select id="ni-sup"></select></label>
-        <label class="field"><span>商品コード（空ならTMP番号）</span><input id="ni-code"></label>
-        <label class="field"><span>商品名</span><input id="ni-name"></label>
-        <label class="field"><span>サイズ・号数</span><input id="ni-size"></label>
-        <label class="field"><span>色</span><input id="ni-color"></label>
-        <label class="field"><span>形態</span><input id="ni-form"></label>
-        <label class="field"><span>単位</span><input id="ni-unit" placeholder="個 / m / kg / pcs"></label>
-        <label class="field"><span>単価</span><input id="ni-price" inputmode="decimal"></label>
-        <label class="field"><span>通貨</span><select id="ni-cur"><option value="JPY">円</option><option value="USD">US$</option></select></label>
-        <label class="field"><span>単価の時点</span><input id="ni-date" type="date"></label>
-        <label class="field"><span>区分</span><select id="ni-cat"><option>YGK商品</option><option>バルク</option><option>巻き</option><option>資材</option><option>針・金具</option><option>ウキ材</option><option>それ以外</option></select></label>
-      </div>
-      <div class="row" style="margin-top:12px">
-        <button class="btn" id="ni-add">マスタに追加</button>
-        <span class="tiny muted" id="ni-msg"></span>
-      </div>
     </div>
+    <div id="mgrp-sup" hidden>
+
     <div class="card">
       <h2>仕入先</h2>
       <div class="tablewrap">
@@ -564,6 +580,8 @@
         <button class="btn quiet small" id="addSup">追加</button>
       </div>
     </div>
+    </div>
+    <div id="mgrp-staff" hidden>
     <div class="card">
       <h2>担当者</h2>
       <div class="tablewrap">
@@ -579,6 +597,7 @@
         <button class="btn quiet small" id="addStaff">追加</button>
         <span class="tiny muted" id="staffMsg"></span>
       </div>
+    </div>
     </div>
   </section>
 </div>
@@ -656,7 +675,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-11-30 v54';
+  const APP_VER     = '2026-12-03 v55';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -2354,6 +2373,7 @@
     if(mc) pool = pool.filter(i => (i.g||'それ以外') === mc);
     const rows = (q ? pool.filter(i => (i.n+' '+i.c+' '+i.z).includes(q)) : pool).slice(0, 300);
     el('masterCount').textContent = `${pool.length.toLocaleString('ja-JP')}件（表示 ${rows.length}件）`;
+    updateMasterCounts();
     el('masterBody').innerHTML = rows.map(i=>{
       const k = itemKey(i);
       const hist = historyFor(i);
@@ -2371,6 +2391,7 @@
   }
   let staffHooks = {};                      // 担当者ごとのFAX通知先（設定シートの hook:イニシャル）
   function renderStaff(){
+    updateMasterCounts();
     const yy = String(new Date().getFullYear()).slice(2);
     el('staffBody').innerHTML = staffList().map(s=>{
       const custom = customStaff.some(c=>c.i===s.i);
@@ -2394,6 +2415,7 @@
   }
 
   function renderSuppliers(){
+    updateMasterCounts();
     el('supBody').innerHTML = suppliers().map(s=>`<tr><td>${esc(s.n)}</td><td>${esc(s.full||'')}</td>
       <td>${s.send==='fax'?'FAX':'メール'}</td>
       <td><div class="row" style="gap:4px"><input style="min-width:180px" value="${esc(s.mail||'')}" placeholder="未登録" data-smail="${esc(s.n)}">
@@ -2521,6 +2543,32 @@
     });
     try{ localStorage.setItem('po.tab', name); }catch(e){}
   }
+  // マスタの中の切り替え（商品／発注先／担当者）
+  const MTABS = ['item','sup','staff'];
+  function switchMaster(name){
+    if(!MTABS.includes(name)) name = 'item';
+    MTABS.forEach(t=>{
+      el('mgrp-'+t).hidden = t!==name;
+      el('mtab-'+t).setAttribute('aria-selected', String(t===name));
+    });
+    try{ localStorage.setItem('po.mtab', name); }catch(e){}
+  }
+  function updateMasterCounts(){
+    try{
+      const c = n => n ? '(' + n.toLocaleString('ja-JP') + ')' : '';
+      el('mcnt-item').textContent = c(allItems().length);
+      el('mcnt-sup').textContent = c(suppliers().length);
+      el('mcnt-staff').textContent = c(staffList().length);
+    }catch(e){}
+  }
+  // 「マスタの仕入先へ」などのリンクから直接開く
+  function gotoMaster(name){ switchTab('master'); switchMaster(name); window.scrollTo(0,0); }
+  document.addEventListener('click', e=>{
+    const a = e.target.closest('[data-goto]');
+    if(!a) return;
+    e.preventDefault();
+    gotoMaster(a.dataset.goto);
+  });
 
   // ---------- wiring ----------
   fillSelect(el('me'), staffList().map(s=>({v:s.i,t:s.n+'（'+s.i+'）'})), 'MI');
@@ -2535,6 +2583,10 @@
   try{ renderLines(); refreshItemList(); renderCats(); renderGroups(); }catch(e){}
 
   TABS.forEach(t => el('tab-'+t).onclick = ()=>switchTab(t));
+  MTABS.forEach(t => el('mtab-'+t).onclick = ()=>switchMaster(t));
+  try{ switchMaster(localStorage.getItem('po.mtab') || 'item'); }catch(e){ switchMaster('item'); }
+  el('niBtn').onclick = ()=>{ el('niWrap').hidden = !el('niWrap').hidden; if(!el('niWrap').hidden) el('ni-name').focus(); };
+  el('niCancel').onclick = ()=>{ el('niWrap').hidden = true; };
   try{ const t = localStorage.getItem('po.tab'); if(t && TABS.includes(t)) switchTab(t); }catch(e){}
 
   el('f-sup').onchange = ()=>{ refreshItemList(); renderLines(); renderCats(); renderGroups(); renderPrevOrders(); el('gridWrap').hidden = true; };
@@ -2654,7 +2706,7 @@
   el('previewBtn').onclick = ()=>showSheet(currentDraft());
   el('openMail').onclick = ()=>{
     const m = mailParts(sheetOrder());
-    if(!m.to){ el('mailHint').textContent = 'この仕入先のメールアドレスが未登録です。マスタの「仕入先」で登録してください。'; return; }
+    if(!m.to){ el('mailHint').innerHTML = 'この仕入先のメールアドレスが未登録です。<a href="#" data-goto="sup">マスタの「発注先」</a>で登録してください。'; return; }
     el('mailHint').textContent = `${m.to}${m.cc?`（CC: ${m.cc}）`:''} 宛でメールソフトを開きました。注文書のPDFを添付して送信してください。`;
     const ccPart = m.cc ? `&cc=${encodeURIComponent(m.cc)}` : '';
     location.href = `mailto:${encodeURIComponent(m.to)}?subject=${encodeURIComponent(m.subject)}${ccPart}&body=${encodeURIComponent(m.body)}`;
@@ -2765,7 +2817,7 @@
     const sup = suppliers().find(s=>s.n===o.supplier) || {};
     const fax = (sup.fax||'').replace(/[^0-9]/g,'');
     if(!fax){
-      el('mailHint').textContent = 'この仕入先のFAX番号が未登録です。マスタの「仕入先」で登録してください。';
+      el('mailHint').innerHTML = 'この仕入先のFAX番号が未登録です。<a href="#" data-goto="sup">マスタの「発注先」</a>で登録してください。';
       return;
     }
     showSheet(o);
@@ -2914,7 +2966,7 @@
     const o = sheetOrder();
     const m = mailParts(o);
     const hint = el('mailHint');
-    if(!m.to){ hint.textContent = 'この仕入先のメールアドレスが未登録です。マスタの「仕入先」で登録してください。'; return; }
+    if(!m.to){ hint.innerHTML = 'この仕入先のメールアドレスが未登録です。<a href="#" data-goto="sup">マスタの「発注先」</a>で登録してください。'; return; }
     const from = (settings.fromAddr||'').trim();
     const url = 'mailto:' + encodeURIComponent(m.to)
       + '?cc=' + encodeURIComponent(m.cc || '')
