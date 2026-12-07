@@ -675,7 +675,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-12-07 v56';
+  const APP_VER     = '2026-12-07 v57';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -831,6 +831,7 @@
         o.faxSentAt = t['faxsent:' + o.id] || '';
         o.faxFailAt = t['faxfail:' + o.id] || '';     // DELLが送信失敗を報告した時刻
         o.faxBadAt  = t['faxbad:' + o.id] || '';      // FAX番号が正しくなくて送れなかった時刻
+        o.faxPickAt = t['faxpick:' + o.id] || '';     // DELLが受け取った時刻（送信結果待ち）
         o.mailSentAt = t['mailsent:' + o.id] || '';
         o.revNote = t['rev:' + o.id] || '';
         const cx = t['cxl:' + o.id];
@@ -1732,6 +1733,7 @@
         <td class="tiny">${o.faxBadAt?`<span class="pill bad" title="FAX番号が正しくないため送れていません">FAX番号エラー</span>`
           :o.faxFailAt?`<span class="pill bad" title="${esc(jdatetime(o.faxFailAt))}">FAX失敗 ${esc(jmdhm(o.faxFailAt))}</span>`
           :o.faxSentAt?`<span class="pill ok" title="${esc(jdatetime(o.faxSentAt))}">FAX ${esc(jmdhm(o.faxSentAt))}</span>`
+          :o.faxPickAt?`<span class="pill warn" title="事務所のパソコンが受け取り、送信結果を待っています">FAX送信中</span>`
           :(o.mailSentAt?`<span class="pill ok" title="${esc(jdatetime(o.mailSentAt))}">メール ${esc(jmdhm(o.mailSentAt))}</span>`:'')}</td>
         <td><button class="btn quiet small" data-open="${esc(o.id)}">開く</button></td></tr>`;
     }).join('');
@@ -1767,7 +1769,8 @@
         <span class="tiny muted">${esc(jdate(o.date))}／${esc(o.staff)}／納入先 ${esc(o.to)}</span>
         ${o.faxBadAt?`<span class="pill bad">FAX番号エラーで未送信</span>`
           :o.faxFailAt?`<span class="pill bad">FAX送信失敗 ${esc(jdatetime(o.faxFailAt))}</span>`
-          :o.faxSentAt?`<span class="pill ok">FAX送信済み ${esc(jdatetime(o.faxSentAt))}</span>`:''}
+          :o.faxSentAt?`<span class="pill ok">FAX送信済み ${esc(jdatetime(o.faxSentAt))}</span>`
+          :o.faxPickAt?`<span class="pill warn">FAX送信中（結果待ち）</span>`:''}
         ${o.mailSentAt?`<span class="pill ok">メール送信済み ${esc(jdatetime(o.mailSentAt))}</span>`:''}
         ${o.status==='cancelled'?`<span class="pill bad">取消 ${esc(jdatetime(o.cancelledAt||''))}${o.cancelledBy?'／'+esc(o.cancelledBy):''}</span>`:''}
         ${o.revNote?'<span class="pill warn">訂正版</span>':''}
@@ -3275,8 +3278,8 @@
       const put = await storeFaxHtml(o);
       // 送り直し：送信済み・失敗・番号エラーの印を消して、DELLにもう一度送らせる
       if(put){
-        for(const k of ['faxsent:','faxfail:','faxbad:']) await api('putSetting', { key: k + o.id, value: '' });
-        o.faxSentAt = ''; o.faxFailAt = ''; o.faxBadAt = '';
+        for(const k of ['faxsent:','faxfail:','faxbad:','faxpick:']) await api('putSetting', { key: k + o.id, value: '' });
+        o.faxSentAt = ''; o.faxFailAt = ''; o.faxBadAt = ''; o.faxPickAt = '';
       }
       el('d-msg2').textContent = put
         ? '自動FAXに載せました。' + (o.status === 'pending' ? '承認されると送信されます。' : 'まもなく送信されます。')
