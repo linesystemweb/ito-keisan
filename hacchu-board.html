@@ -675,7 +675,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-12-03 v55';
+  const APP_VER     = '2026-12-07 v56';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -829,6 +829,8 @@
       slips.sort(byAt); fixNotes.sort(byAt);
       orders.forEach(function(o){
         o.faxSentAt = t['faxsent:' + o.id] || '';
+        o.faxFailAt = t['faxfail:' + o.id] || '';     // DELLが送信失敗を報告した時刻
+        o.faxBadAt  = t['faxbad:' + o.id] || '';      // FAX番号が正しくなくて送れなかった時刻
         o.mailSentAt = t['mailsent:' + o.id] || '';
         o.revNote = t['rev:' + o.id] || '';
         const cx = t['cxl:' + o.id];
@@ -929,6 +931,13 @@
   function isFaxSupplier(name){
     const s = suppliers().find(x => x.n === name);
     return !!(s && String(s.send).toLowerCase() === 'fax' && String(s.fax||'').replace(/[^0-9]/g,''));
+  }
+  // FAX番号の形を確かめる。日本の番号は0から始まる10〜11桁。空欄はOK（FAXを使わない仕入先）。
+  function faxNumberProblem(raw){
+    const d = String(raw||'').replace(/[^0-9]/g,'');
+    if(!d) return '';
+    if(!/^0\d{9,10}$/.test(d)) return 'FAX番号「' + raw + '」は正しくないようです。0から始まる10〜11桁で入れてください（例 0795931332）。';
+    return '';
   }
   // メールの仕入先か（既定の送信がFAXでなく、送信先メールが入っている）
   function isMailSupplier(name){
@@ -1720,7 +1729,9 @@
           o.status==='cancelled'?'<span class="pill bad">取消</span>':
           (st==='open'?'<span class="pill warn">未入荷あり</span>':'<span class="pill ok">入荷完了</span>')}
         </td>
-        <td class="tiny">${o.faxSentAt?`<span class="pill ok" title="${esc(jdatetime(o.faxSentAt))}">FAX ${esc(jmdhm(o.faxSentAt))}</span>`
+        <td class="tiny">${o.faxBadAt?`<span class="pill bad" title="FAX番号が正しくないため送れていません">FAX番号エラー</span>`
+          :o.faxFailAt?`<span class="pill bad" title="${esc(jdatetime(o.faxFailAt))}">FAX失敗 ${esc(jmdhm(o.faxFailAt))}</span>`
+          :o.faxSentAt?`<span class="pill ok" title="${esc(jdatetime(o.faxSentAt))}">FAX ${esc(jmdhm(o.faxSentAt))}</span>`
           :(o.mailSentAt?`<span class="pill ok" title="${esc(jdatetime(o.mailSentAt))}">メール ${esc(jmdhm(o.mailSentAt))}</span>`:'')}</td>
         <td><button class="btn quiet small" data-open="${esc(o.id)}">開く</button></td></tr>`;
     }).join('');
@@ -1754,7 +1765,9 @@
     const fix = (fixing === o.id);
     el('detail').innerHTML = `<div class="row"><h2 style="margin:0">${esc(o.no)}　${esc(o.supplier)}</h2>
         <span class="tiny muted">${esc(jdate(o.date))}／${esc(o.staff)}／納入先 ${esc(o.to)}</span>
-        ${o.faxSentAt?`<span class="pill ok">FAX送信済み ${esc(jdatetime(o.faxSentAt))}</span>`:''}
+        ${o.faxBadAt?`<span class="pill bad">FAX番号エラーで未送信</span>`
+          :o.faxFailAt?`<span class="pill bad">FAX送信失敗 ${esc(jdatetime(o.faxFailAt))}</span>`
+          :o.faxSentAt?`<span class="pill ok">FAX送信済み ${esc(jdatetime(o.faxSentAt))}</span>`:''}
         ${o.mailSentAt?`<span class="pill ok">メール送信済み ${esc(jdatetime(o.mailSentAt))}</span>`:''}
         ${o.status==='cancelled'?`<span class="pill bad">取消 ${esc(jdatetime(o.cancelledAt||''))}${o.cancelledBy?'／'+esc(o.cancelledBy):''}</span>`:''}
         ${o.revNote?'<span class="pill warn">訂正版</span>':''}
@@ -3255,8 +3268,16 @@
     const fid = e.target.dataset.faxreg;
     if(fid){
       const o = orders.find(x=>x.id===fid); if(!o) return;
+      const sup = suppliers().find(x=>x.n===o.supplier) || {};
+      const bad = faxNumberProblem(sup.fax);
+      if(bad){ el('d-msg2').textContent = bad + ' マスタの「発注先」で直してから押してください。'; return; }
       el('d-msg2').textContent = '注文書を控えています…';
       const put = await storeFaxHtml(o);
+      // 送り直し：送信済み・失敗・番号エラーの印を消して、DELLにもう一度送らせる
+      if(put){
+        for(const k of ['faxsent:','faxfail:','faxbad:']) await api('putSetting', { key: k + o.id, value: '' });
+        o.faxSentAt = ''; o.faxFailAt = ''; o.faxBadAt = '';
+      }
       el('d-msg2').textContent = put
         ? '自動FAXに載せました。' + (o.status === 'pending' ? '承認されると送信されます。' : 'まもなく送信されます。')
         : '載せられませんでした（FAXの仕入先でないか、注文書が大きすぎます）。';
@@ -3418,6 +3439,9 @@
   });
   el('addSup').onclick = async ()=>{
     const n = el('ns-name').value.trim(); if(!n) return;
+    const faxBad = faxNumberProblem(el('ns-fax').value.trim());
+    if(faxBad){ banner(faxBad); el('ns-fax').focus(); return; }
+    if(el('ns-send').value === 'fax' && !el('ns-fax').value.trim()){ banner('既定の送信がFAXのときは、FAX番号を入れてください。'); el('ns-fax').focus(); return; }
     const s = {n, full: el('ns-full').value.trim()||n, mail: el('ns-mail').value.trim(), cc: el('ns-cc').value.trim(), fax: el('ns-fax').value.trim(),
                send: el('ns-send').value, cols:['size','color','form']};
     const ok = await saveDoc('suppliers_custom','s'+Date.now().toString(36), s);
@@ -3479,6 +3503,8 @@
     const mail = (box ? box.value : '').trim();
     const fbox = el('supBody').querySelector(`[data-sfax="${CSS.escape(name)}"]`);
     const fax = (fbox ? fbox.value : '').trim();
+    const faxBad = faxNumberProblem(fax);
+    if(faxBad){ banner(faxBad); e.target.textContent='番号を確認'; setTimeout(()=>{ e.target.textContent='保存'; }, 2500); return; }
     const cbox = el('supBody').querySelector(`[data-scc="${CSS.escape(name)}"]`);
     const cc = (cbox ? cbox.value : '').trim();
     const base = suppliers().find(s=>s.n===name) || {n:name};
