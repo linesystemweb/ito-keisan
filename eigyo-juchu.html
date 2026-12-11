@@ -201,7 +201,6 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
       </div>
       <div class="row" style="margin-top:8px;flex-wrap:wrap">
         <button class="btn pri" id="btnXls">POS取込用 Excel（.xls）</button>
-        <button class="btn" id="btnCsv">CSV</button>
         <button class="btn ok" id="btnDone">取込済にする</button>
       </div>
       <div class="muted" style="margin-top:6px">Excel は「Imp出庫予定データ.xls」と同じ列で書き出します。NAS の「ACCESS POS／店舗様受注データ」に保存して、いつもの手順で POS に取り込んでください。</div>
@@ -244,7 +243,7 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
 <script>
 'use strict';
 /* ───────── 設定（ここだけ書き換える） ───────── */
-const APP_VER = '2026-12-11 22:00';
+const APP_VER = '2026-12-11 23:00';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzx-wuyWsugAP49jGpPz0q5JG-srsYy2Il59vz_I5Pz9WLv9D4DXs8vIPbuyb8fb1z7/exec';
 const CLIENT_ID = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
 const TENANT_ID = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
@@ -858,7 +857,7 @@ function wire() {
     if (b.dataset.a === 'print') printOrder(rowAsOrder(r));
     if (b.dataset.a === 'undo' && confirm(`受注NO ${r['受注NO']} を未取込に戻しますか？`)) markDone([r], true);
   });
-  $('#btnXls').onclick = downloadXls; $('#btnCsv').onclick = downloadCsv; $('#btnDone').onclick = () => {
+  $('#btnXls').onclick = downloadXls; $('#btnDone').onclick = () => {
     const s = selectedShip().filter(r => r['状態'] !== '取込済'); if (!s.length) return toast('未取込の受注を選んでください', true);
     if (confirm(`${s.length} 件を取込済にします。POS への取り込みは終わりましたか？`)) markDone(s);
   };

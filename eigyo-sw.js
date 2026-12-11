@@ -4,7 +4,7 @@
  * - 部品（jsdelivr の版指定URL）：中身が変わらないので、保存済みを優先
  * - 保管サーバ（script.google.com）への送信には触らない
  */
-const VER = '2026-12-11-3';
+const VER = '2026-12-11-4';
 const CACHE = 'eigyo-juchu-' + VER;
 const PAGE = new URL('eigyo-juchu.html', self.registration.scope.replace(/eigyo-juchu\.html.*$/, '')).href;
 const LIBS = [
