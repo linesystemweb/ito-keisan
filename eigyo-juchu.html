@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>営業受注 — ラインシステム</title>
+<style>
+:root{--ink:#1d2433;--sub:#5b6474;--line:#d9dee7;--bg:#f4f6f9;--card:#fff;--accent:#0b5cad;--accent-soft:#e6f0fa;--ok:#1d7a46;--warn:#b25a00;--ng:#b3261e;--r:10px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:20;background:#16324f;color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 0}
+.hrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hrow h1{font-size:16px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{font-size:12px;opacity:.85;max-width:50vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabs{display:flex;gap:2px;margin-top:8px;overflow-x:auto}
+.tabs button{flex:1 0 auto;background:transparent;border:0;color:#cfe0f2;padding:9px 12px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button.on{color:#fff;border-bottom-color:#7fc0ff;font-weight:600}
+main{max-width:860px;margin:0 auto;padding:12px 12px calc(96px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 8px;color:var(--sub);font-weight:600;display:flex;align-items:center;gap:6px}
+.step{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px}
+label.f{display:block;font-size:12px;color:var(--sub);margin:8px 0 3px}
+input[type=text],input[type=search],input[type=date],input[type=number],select,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:#fff;min-width:0}
+textarea{min-height:64px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #8fc1f3;border-color:#8fc1f3}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{min-width:0}
+.grow{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.ng{color:var(--ng);border-color:#e7b9b5}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+.pick{border:1px solid var(--line);border-radius:8px;margin-top:6px;max-height:280px;overflow:auto;background:#fff}
+.pick div{padding:8px 10px;border-bottom:1px solid #eef1f5;cursor:pointer}
+.pick div:last-child{border-bottom:0}
+.pick div:hover,.pick div.hi{background:var(--accent-soft)}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:var(--sub)}
+.chosen{background:var(--accent-soft);border-radius:8px;padding:8px 10px;margin-top:6px;display:flex;gap:8px;align-items:flex-start}
+.chosen .t{flex:1;min-width:0;word-break:break-all}
+.chosen small{display:block;color:var(--sub)}
+.muted{color:var(--sub);font-size:12.5px}
+.lines{width:100%;border-collapse:collapse}
+.lines td{border-top:1px solid #eef1f5;padding:7px 4px;vertical-align:middle}
+.lines td.nm{word-break:break-all}
+.qty{display:flex;align-items:center;gap:4px}
+.qty input{width:64px;text-align:right;padding:7px 6px}
+.qty button{width:32px;height:34px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer}
+.x{border:0;background:none;color:var(--ng);font-size:18px;cursor:pointer;padding:4px 6px}
+.sumbar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:15}
+.sumbar .in{max-width:860px;margin:0 auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;border:1px solid}
+.st-未取込{color:var(--warn);border-color:#f0c999;background:#fff7ec}
+.st-取込済{color:var(--ok);border-color:#a9d9bd;background:#eef9f2}
+.st-取消{color:#888;border-color:#ddd;background:#f6f6f6}
+.st-テスト{color:#6b3fa0;border-color:#d4c2ec;background:#f6f1fc}
+.ord{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;background:#fff}
+.ord .hd{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.ord .hd .t{flex:1;min-width:180px}
+.ord table{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}
+.ord td{border-top:1px solid #f0f2f5;padding:4px;word-break:break-all}
+.ord td.n{text-align:right;white-space:nowrap}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 16px;border-radius:8px;z-index:99;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.2)}
+.toast.err{background:var(--ng)}
+.center{text-align:center;padding:40px 12px}
+.scan{position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column}
+.scan video{flex:1;width:100%;object-fit:cover;min-height:0}
+.scan .bar{padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:#111;color:#fff;display:flex;gap:8px;align-items:center}
+.scan .frame{position:absolute;left:10%;right:10%;top:35%;height:22%;border:3px solid #7fc0ff;border-radius:12px;pointer-events:none}
+.scan .last{flex:1;font-size:13px;min-width:0}
+.hidden{display:none!important}
+.net{margin:0 -12px;padding:6px 12px;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.net.off{background:#8a4b00;color:#fff}
+.net.wait{background:#fff3d6;color:#6b4200}
+.net.login{background:#fde2df;color:#8c1d16}
+.net .btn{padding:3px 10px;font-size:12.5px}
+.ord.pend{border-color:#f0c999;background:#fffaf0}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
+#print{display:none}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  body{background:#fff}
+  header,main,.sumbar,.toast,.scan,footer{display:none!important}
+  #print{display:block;font-size:11pt;color:#000}
+  #print h1{font-size:18pt;text-align:center;margin:0 0 4mm;letter-spacing:.3em}
+  #print .meta{display:flex;justify-content:space-between;gap:8mm;margin-bottom:4mm}
+  #print .box{border:1px solid #000;padding:2mm 3mm;flex:1}
+  #print .box b{display:block;font-size:9pt;color:#333}
+  #print table{width:100%;border-collapse:collapse;margin-top:3mm}
+  #print th,#print td{border:1px solid #000;padding:1.5mm 2mm;font-size:10pt}
+  #print th{background:#eee}
+  #print td.n{text-align:right}
+  #print .note{border:1px solid #000;min-height:14mm;padding:2mm 3mm;margin-top:3mm;white-space:pre-wrap}
+  #print .foot{margin-top:4mm;font-size:9pt;display:flex;justify-content:space-between}
+  #print .draft{color:#b3261e;font-weight:bold}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1>営業受注</h1>
+    <span class="who" id="who"></span>
+    <button class="btn sm" id="btnMenu" style="background:transparent;color:#fff;border-color:#4d6b8a">⚙</button>
+  </div>
+  <div class="net hidden" id="net"></div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="entry" class="on">受注入力</button>
+    <button data-tab="mine">自分の受注</button>
+    <button data-tab="ship" class="hidden" id="tabShip">出荷事務</button>
+  </nav>
+</header>
+
+<main>
+  <!-- サインイン前 -->
+  <section id="vLogin" class="center hidden">
+    <p>会社の Microsoft 365 アカウントでサインインしてください。</p>
+    <button class="btn pri" id="btnLogin">サインイン</button>
+    <p class="muted" id="loginMsg"></p>
+  </section>
+  <section id="vLoading" class="center">読み込み中…</section>
+
+  <!-- 受注入力 -->
+  <section id="vEntry" class="hidden">
+    <div class="card">
+      <h2><span class="step">1</span>直送先（お届け先）</h2>
+      <div id="chokusoPick">
+        <input type="search" id="qChokuso" placeholder="店名・店コード・電話番号で検索" autocomplete="off">
+        <div class="pick hidden" id="lChokuso"></div>
+      </div>
+      <div class="chosen hidden" id="chokusoChosen"><div class="t" id="chokusoText"></div><button class="btn sm" id="chokusoClear">変更</button></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">2</span>帳合先（特約店・問屋）</h2>
+      <select id="selChoai"><option value="">先に直送先を選んでください</option></select>
+      <div class="row" style="margin-top:6px"><span class="muted grow" id="choaiHint"></span><button class="btn sm" id="choaiOther">ほかの特約店から選ぶ</button></div>
+      <div id="choaiOtherBox" class="hidden">
+        <input type="search" id="qChoai" placeholder="特約店名・コードで検索" autocomplete="off" style="margin-top:6px">
+        <div class="pick hidden" id="lChoai"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">3</span>日付</h2>
+      <div class="row">
+        <div class="grow"><label class="f" for="dUriage">伝票日付（売上日）</label><input type="date" id="dUriage"></div>
+        <div class="grow"><label class="f">注文日付</label><input type="text" id="dChumon" disabled></div>
+      </div>
+      <div class="muted" style="margin-top:4px">注文日付は送信した日になります。</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">4</span>商品</h2>
+      <div class="row">
+        <input type="search" id="qProd" class="grow" placeholder="バーコード・JAN・商品コード・商品名" autocomplete="off" enterkeyhint="search">
+        <button class="btn" id="btnScan" title="カメラで読む">📷</button>
+      </div>
+      <div class="pick hidden" id="lProd"></div>
+      <table class="lines" id="tLines"></table>
+      <div class="muted" id="linesEmpty" style="margin-top:6px">まだ商品がありません。</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">5</span>備考</h2>
+      <textarea id="tBiko" maxlength="200" placeholder="例：〇〇店様分　セール5／至急　など（出荷事務の「処理区分名」に入ります）"></textarea>
+    </div>
+  </section>
+
+  <!-- 自分の受注 -->
+  <section id="vMine" class="hidden">
+    <div class="row" style="margin-bottom:8px"><span class="muted grow">直近45日と、まだ取り込まれていない受注です。</span><button class="btn sm" id="btnMineReload">更新</button></div>
+    <div id="outList"></div>
+    <div id="mineList"></div>
+  </section>
+
+  <!-- 出荷事務 -->
+  <section id="vShip" class="hidden">
+    <div class="card">
+      <div class="row" style="flex-wrap:wrap">
+        <strong class="grow">未取込の受注</strong>
+        <label class="chk"><input type="checkbox" id="shipTest">テストも出す</label>
+        <button class="btn sm" id="btnShipReload">更新</button>
+      </div>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap">
+        <label class="chk"><input type="checkbox" id="shipAll" checked>すべて選ぶ</label>
+        <span class="muted grow" id="shipSel"></span>
+      </div>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap">
+        <button class="btn pri" id="btnXls">POS取込用 Excel（.xls）</button>
+        <button class="btn" id="btnCsv">CSV</button>
+        <button class="btn ok" id="btnDone">取込済にする</button>
+      </div>
+      <div class="muted" style="margin-top:6px">Excel は「Imp出庫予定データ.xls」と同じ列で書き出します。NAS の「ACCESS POS／店舗様受注データ」に保存して、いつもの手順で POS に取り込んでください。</div>
+    </div>
+    <div id="shipList"></div>
+    <details class="card" id="shipHist"><summary>取込済（直近45日）</summary><div id="shipDoneList" style="margin-top:8px"></div></details>
+  </section>
+
+  <!-- 設定 -->
+  <section id="vMenu" class="hidden">
+    <div class="card">
+      <h2>設定</h2>
+      <label class="chk"><input type="checkbox" id="optTest">テストとして送る（受注NOが9xx番台になり、出荷事務の一覧には通常出ません）</label>
+      <div style="margin-top:10px" class="muted" id="mInfo"></div>
+      <div class="row" style="margin-top:10px;flex-wrap:wrap">
+        <button class="btn" id="btnMasters">マスタを取り直す</button>
+        <button class="btn" id="btnReloadApp">アプリを最新にする</button>
+        <button class="btn ng" id="btnLogout">サインアウト</button>
+      </div>
+    </div>
+  </section>
+  <footer id="ver"></footer>
+</main>
+
+<div class="sumbar hidden" id="sumbar"><div class="in">
+  <span class="grow" id="sumText">0 行</span>
+  <button class="btn" id="btnClear">クリア</button>
+  <button class="btn" id="btnPrint">確認用PDF</button>
+  <button class="btn pri" id="btnSend">送信</button>
+</div></div>
+
+<div class="scan hidden" id="scan">
+  <video id="video" playsinline muted></video>
+  <div class="frame"></div>
+  <div class="bar"><div class="last" id="scanLast">バーコードを枠に合わせてください</div><button class="btn" id="scanClose">閉じる</button></div>
+</div>
+
+<div id="print"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/encoding-japanese@2.2.0/encoding.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+'use strict';
+/* ───────── 設定（ここだけ書き換える） ───────── */
+const APP_VER = '2026-12-11 20:00';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzx-wuyWsugAP49jGpPz0q5JG-srsYy2Il59vz_I5Pz9WLv9D4DXs8vIPbuyb8fb1z7/exec';
+const CLIENT_ID = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
+const TENANT_ID = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
+const SCOPES = ['User.Read'];
+
+/* ───────── 小物 ───────── */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function slashDate(s) { return String(s || '').replace(/-/g, '/'); }
+let toastTimer;
+function toast(msg, err) {
+  let t = $('.toast'); if (!t) { t = document.createElement('div'); document.body.appendChild(t); }
+  t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), err ? 6000 : 2600);
+}
+/** 検索用：半角カナ→全角、全角英数→半角、ひらがな→カタカナ、小文字、空白・記号の揺れをならす */
+function norm(s) {
+  return String(s || '').normalize('NFKC').toLowerCase()
+    .replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60))
+    .replace(/[\s　・\-‐ー－()（）'’.,、。/]/g, '');
+}
+function matchAll(hay, q) { const ws = String(q).trim().split(/\s+/).map(norm).filter(Boolean); return ws.length && ws.every(w => hay.includes(w)); }
+
+/* ───────── サインイン ───────── */
+let pca, account, ME = null;
+async function initAuth() {
+  pca = new msal.PublicClientApplication({
+    auth: { clientId: CLIENT_ID, authority: 'https://login.microsoftonline.com/' + TENANT_ID, redirectUri: location.origin + location.pathname },
+    cache: { cacheLocation: 'localStorage' }
+  });
+  await pca.initialize();
+  const r = await pca.handleRedirectPromise().catch(e => { $('#loginMsg').textContent = e.message; return null; });
+  if (r && r.account) pca.setActiveAccount(r.account);
+  account = pca.getActiveAccount() || pca.getAllAccounts()[0] || null;
+  if (account) pca.setActiveAccount(account);
+}
+function isNetErr(e) {
+  const m = String(e && (e.errorCode || e.message) || '');
+  return !navigator.onLine || e instanceof TypeError || /network|post_request_failed|timed_out|Failed to fetch|Load failed|abort/i.test(m);
+}
+function errOf(msg, flag) { const x = new Error(msg); x[flag] = true; return x; }
+async function token(interactive = true) {
+  if (!account) throw errOf('サインインが必要です', 'needLogin');
+  try { return (await pca.acquireTokenSilent({ scopes: SCOPES, account })).accessToken; }
+  catch (e) {
+    if (isNetErr(e)) throw errOf('電波がありません', 'offline');
+    if (interactive) await pca.acquireTokenRedirect({ scopes: SCOPES, account });
+    throw errOf('サインインし直してください', 'needLogin');
+  }
+}
+function login() { pca.loginRedirect({ scopes: SCOPES, prompt: 'select_account' }); }
+
+/* ───────── 保管サーバ ───────── */
+async function api(action, body = {}, opt = {}) {
+  if (!/^https:\/\/script\.google\.com\//.test(GAS_URL)) throw new Error('保管サーバのURLが設定されていません（HTMLの GAS_URL）');
+  if (!navigator.onLine) throw errOf('電波がありません', 'offline');
+  const tok = await token(opt.interactive !== false);
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), opt.timeout || 30000);
+  let res, j;
+  try {
+    res = await fetch(GAS_URL, { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action, token: tok }, body)) });
+  } catch (e) { throw errOf('電波が弱いか、保管サーバにつながりません', 'offline'); }
+  finally { clearTimeout(timer); }
+  if (!res.ok) throw errOf('保管サーバにつながりません（' + res.status + '）', 'offline');
+  try { j = await res.json(); } catch (e) { throw errOf('保管サーバの返事を読めませんでした', 'offline'); }
+  if (!j.ok) throw new Error(j.error || 'エラー');
+  return j;
+}
+
+/* ───────── マスタ ───────── */
+const M = { products: [], customers: [], links: [], byCode: new Map(), byJan: new Map(), cust: new Map(), toks: new Set(), linksByRet: new Map(), version: '' };
+function buildIndex(d) {
+  M.products = d.products.map(p => ({ code: p[0], name: p[1], jan: p[2], price: p[3], k: norm(p[0] + ' ' + p[1] + ' ' + p[2]) }));
+  M.customers = d.customers.map(c => ({ code: c[0], name: c[1], tok: c[2], addr: c[3], tel: c[4], isTok: !!c[5], k: norm(c[0] + ' ' + c[1] + ' ' + c[2] + ' ' + c[4]) }));
+  M.links = d.links; M.version = d.version;
+  M.byCode.clear(); M.byJan.clear(); M.cust.clear(); M.toks.clear(); M.linksByRet.clear();
+  M.products.forEach(p => { M.byCode.set(p.code.toUpperCase(), p); if (p.jan) M.byJan.set(p.jan, p); });
+  M.customers.forEach(c => { M.cust.set(c.code, c); if (c.isTok) M.toks.add(c.code); });
+  M.links.forEach(([t, r, n]) => { M.toks.add(t); if (!M.linksByRet.has(r)) M.linksByRet.set(r, []); M.linksByRet.get(r).push({ t, n: n || '' }); });
+}
+async function loadMasters(force) {
+  const cached = force ? null : LS.get('ej_masters', null);
+  if (cached) buildIndex(cached);
+  try {
+    const j = await api('masters', { known: cached ? cached.version : '' });
+    if (!j.notModified) { const d = { version: j.version, products: j.products, customers: j.customers, links: j.links }; LS.set('ej_masters', d); buildIndex(d); }
+  } catch (e) { if (!cached) throw e; if (!e.offline) toast('マスタの更新を確認できませんでした（前回の内容で動きます）', true); }
+  renderInfo();
+  if (!M.products.length) toast('商品マスタがまだ届いていません。マスタ送信を実行してください', true);
+}
+
+/* ───────── 下書き ───────── */
+let D = LS.get('ej_draft', null) || newDraft();
+function newDraft() { return { chokuso: null, choai: null, uriage: today(), lines: [], biko: '', clientId: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random() }; }
+function save() { LS.set('ej_draft', D); renderSum(); }
+
+/* ───────── 直送先 ───────── */
+function searchCust(q, onlyTok) {
+  if (!String(q).trim()) return [];
+  const exact = M.cust.get(String(q).trim().toUpperCase());
+  const res = M.customers.filter(c => (!onlyTok || M.toks.has(c.code)) && matchAll(c.k, q));
+  if (exact && (!onlyTok || M.toks.has(exact.code))) { const i = res.indexOf(exact); if (i > 0) res.splice(i, 1); if (i !== 0) res.unshift(exact); }
+  return res.slice(0, 60);
+}
+function custLine(c) { return `<span class="code">${esc(c.code)}</span> ${esc(c.name)}<br><small class="muted">${esc(c.addr || '')}${c.tel ? '　' + esc(c.tel) : ''}</small>`; }
+function bindPicker(input, list, finder, onPick, render) {
+  let items = [], hi = -1;
+  const draw = () => {
+    items = finder(input.value);
+    list.innerHTML = items.length ? items.map((c, i) => `<div data-i="${i}" class="${i === hi ? 'hi' : ''}">${render(c)}</div>`).join('') : (input.value.trim() ? '<div class="muted">見つかりません</div>' : '');
+    list.classList.toggle('hidden', !input.value.trim());
+  };
+  input.addEventListener('input', () => { hi = -1; draw(); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { hi = Math.min(items.length - 1, hi + 1); draw(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { hi = Math.max(0, hi - 1); draw(); e.preventDefault(); }
+    else if (e.key === 'Enter') { const it = items[hi >= 0 ? hi : 0]; if (it && (hi >= 0 || items.length === 1)) { onPick(it); input.value = ''; list.classList.add('hidden'); } e.preventDefault(); }
+  });
+  list.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (!d) return; onPick(items[+d.dataset.i]); input.value = ''; list.classList.add('hidden'); });
+}
+function setChokuso(c) {
+  D.chokuso = c ? { code: c.code, name: c.name, addr: c.addr, tel: c.tel } : null;
+  // 帳合先の候補を作り直す。いまの帳合先が候補にあれば残す
+  const opts = choaiOptions();
+  if (!D.choai || !opts.some(o => o.key === ckey(D.choai))) D.choai = opts.length === 1 ? pickOpt(opts[0]) : null;
+  save(); renderHead();
+}
+const ckey = c => c ? c.code + '|' + (c.niji || '') : '';
+const pickOpt = o => ({ code: o.code, name: o.name, niji: o.niji || '', nijiName: o.nijiName || '' });
+function choaiOptions() {
+  if (!D.chokuso) return [];
+  const code = D.chokuso.code, list = [];
+  const add = (t, n) => {
+    const key = t + '|' + n; if (list.some(o => o.key === key)) return;
+    const c = M.cust.get(t), nc = n ? M.cust.get(n) : null;
+    list.push({ key, code: t, name: c ? c.name : '(得意先マスタに無い)', niji: n, nijiName: n ? (nc ? nc.name : '') : '' });
+  };
+  if (M.toks.has(code)) add(code, '');                        // 直送先そのものが特約店（直取引）
+  (M.linksByRet.get(code) || []).forEach(x => add(x.t, x.n));
+  return list;
+}
+function choaiLabel(o, c) { return `${o.code}　${o.name}${o.niji ? '／二次店 ' + o.nijiName : ''}${c && o.code === c.code && !o.niji ? '（直取引）' : ''}`; }
+function renderHead() {
+  const c = D.chokuso;
+  $('#chokusoPick').classList.toggle('hidden', !!c);
+  $('#chokusoChosen').classList.toggle('hidden', !c);
+  if (c) $('#chokusoText').innerHTML = custLine(c);
+  const opts = choaiOptions(), sel = $('#selChoai');
+  const extra = D.choai && !opts.some(o => o.key === ckey(D.choai)) ? [Object.assign({ key: ckey(D.choai) }, D.choai)] : [];
+  const all = opts.concat(extra);
+  sel.innerHTML = !c ? '<option value="">先に直送先を選んでください</option>'
+    : (all.length ? (D.choai ? '' : '<option value="">選んでください</option>') : '<option value="">登録された帳合先がありません</option>')
+      + all.map(o => `<option value="${esc(o.key)}" ${o.key === ckey(D.choai) ? 'selected' : ''}>${esc(choaiLabel(o, c))}</option>`).join('');
+  $('#choaiHint').textContent = !c ? '' : opts.length ? `登録済みの帳合先 ${opts.length} 件` : 'この店に登録された帳合先がありません。ほかの特約店から選んでください。';
+  $('#dUriage').value = D.uriage; $('#dChumon').value = slashDate(today());
+  $('#tBiko').value = D.biko;
+  renderLines();
+}
+
+/* ───────── 商品 ───────── */
+function findProd(q) {
+  q = String(q).trim(); if (!q) return [];
+  const ex = M.byJan.get(q) || M.byCode.get(q.toUpperCase());
+  const res = M.products.filter(p => matchAll(p.k, q));
+  if (ex) { const i = res.indexOf(ex); if (i > 0) res.splice(i, 1); if (i !== 0) res.unshift(ex); }
+  return res.slice(0, 60);
+}
+function addProd(p, qty = 1) {
+  const l = D.lines.find(x => x.code === p.code);
+  if (l) l.qty += qty; else D.lines.push({ code: p.code, name: p.name, jan: p.jan, qty });
+  save(); renderLines();
+  const i = D.lines.findIndex(x => x.code === p.code);
+  const row = document.querySelector(`#tLines tr[data-i="${i}"]`);
+  if (row) { row.style.background = '#fff6d6'; setTimeout(() => row.style.background = '', 700); }
+}
+function renderLines() {
+  $('#linesEmpty').classList.toggle('hidden', D.lines.length > 0);
+  $('#tLines').innerHTML = D.lines.map((l, i) => `<tr data-i="${i}">
+    <td class="nm"><span class="code">${esc(l.code)}　${esc(l.jan || '')}</span><br>${esc(l.name)}</td>
+    <td><div class="qty"><button data-a="m">−</button><input type="number" inputmode="numeric" min="1" step="1" value="${l.qty}" data-a="q"><button data-a="p">＋</button></div></td>
+    <td><button class="x" data-a="d" title="削除">×</button></td></tr>`).join('');
+  renderSum();
+}
+function renderSum() {
+  const n = D.lines.length, q = D.lines.reduce((s, l) => s + (Number(l.qty) || 0), 0);
+  $('#sumText').textContent = `${n} 行／${q} 個`;
+}
+
+/* ───────── バーコード（カメラ） ───────── */
+let reader = null, lastScan = { code: '', t: 0 };
+async function startScan() {
+  if (!window.ZXing) return toast('カメラ読み取りの部品を読み込めませんでした', true);
+  $('#scan').classList.remove('hidden');
+  const hints = new Map(); hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.CODE_128]);
+  reader = new ZXing.BrowserMultiFormatReader(hints, 300);
+  try {
+    await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, $('#video'), (res) => {
+      if (!res) return;
+      const code = res.getText(), now = Date.now();
+      if (code === lastScan.code && now - lastScan.t < 1800) return;
+      lastScan = { code, t: now };
+      const p = M.byJan.get(code) || M.byCode.get(code.toUpperCase());
+      if (p) { addProd(p); $('#scanLast').innerHTML = `✓ ${esc(p.name)}（${D.lines.find(x => x.code === p.code).qty}）`; navigator.vibrate && navigator.vibrate(60); }
+      else $('#scanLast').innerHTML = `<span style="color:#ff9b93">マスタに無いコード：${esc(code)}</span>`;
+    });
+  } catch (e) { stopScan(); toast('カメラを開けません：' + e.message, true); }
+}
+function stopScan() { try { reader && reader.reset(); } catch {} reader = null; $('#scan').classList.add('hidden'); }
+
+/* ───────── 確認用PDF（印刷） ───────── */
+function printOrder(o) {
+  // o: { no, chumon, uriage, choai{code,name}, chokuso{code,name,addr,tel}, lines, biko, staff }
+  const total = o.lines.reduce((s, l) => s + Number(l.qty), 0);
+  const rows = o.lines.map((l, i) => `<tr><td class="n">${i + 1}</td><td>${esc(l.code)}</td><td>${esc(l.jan || '')}</td><td>${esc(l.name)}</td><td class="n">${l.qty}</td></tr>`).join('');
+  $('#print').innerHTML = `
+    <h1>受注確認書</h1>
+    <div class="meta">
+      <div class="box"><b>受注NO</b>${o.no ? esc(o.no) : o.pending ? '<span class="draft">送信待ち（電波が戻ると付きます）</span>' : '<span class="draft">未送信（下書き）</span>'}</div>
+      <div class="box"><b>注文日付</b>${esc(slashDate(o.chumon))}</div>
+      <div class="box"><b>伝票日付（売上日）</b>${esc(slashDate(o.uriage))}</div>
+    </div>
+    <div class="meta">
+      <div class="box"><b>帳合先</b>${o.choai ? esc(o.choai.code + '　' + o.choai.name) : '—'}${o.choai && o.choai.niji ? `<br><span style="font-size:9pt">二次店 ${esc(o.choai.niji + '　' + (o.choai.nijiName || ''))}</span>` : ''}</div>
+      <div class="box"><b>直送先</b>${o.chokuso ? esc(o.chokuso.code + '　' + o.chokuso.name) : '—'}<br><span style="font-size:9pt">${esc(o.chokuso && o.chokuso.addr || '')}${o.chokuso && o.chokuso.tel ? '　TEL ' + esc(o.chokuso.tel) : ''}</span></div>
+    </div>
+    <table><thead><tr><th style="width:9mm">No</th><th style="width:22mm">商品コード</th><th style="width:32mm">JAN</th><th>品名</th><th style="width:16mm">数量</th></tr></thead>
+    <tbody>${rows}<tr><td colspan="4" style="text-align:right">合計</td><td class="n">${total}</td></tr></tbody></table>
+    <div class="note"><b style="font-size:9pt">備考</b>\n${esc(o.biko || '')}</div>
+    <div class="foot"><span>営業担当：${esc(o.staff || '')}</span><span>(株)ラインシステム　出力 ${esc(new Date().toLocaleString('ja-JP'))}</span></div>`;
+  setTimeout(() => window.print(), 50);
+}
+function draftAsOrder() { return { no: '', chumon: today(), uriage: D.uriage, choai: D.choai, chokuso: D.chokuso, lines: D.lines, biko: D.biko, staff: ME && ME.name }; }
+function rowAsOrder(r) {
+  const c = M.cust.get(r['直送先コード']) || {};
+  return { no: r['受注NO'], chumon: r['注文日付'], uriage: r['売上日'], choai: { code: r['帳合先コード'], name: r['帳合先名'], niji: r['二次店コード'] || '', nijiName: r['二次店名'] || '' },
+    chokuso: { code: r['直送先コード'], name: r['直送先名'], addr: c.addr, tel: c.tel }, lines: r.lines, biko: r['備考'], staff: r['営業担当'] };
+}
+
+/* ───────── 送信 ───────── */
+function validate() {
+  if (!D.chokuso) return '直送先を選んでください';
+  if (!D.choai) return '帳合先を選んでください';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(D.uriage)) return '伝票日付を入れてください';
+  if (!D.lines.length) return '商品を入れてください';
+  const bad = D.lines.find(l => !(Number(l.qty) >= 1) || Math.floor(l.qty) !== Number(l.qty));
+  if (bad) return `数量を確認してください：${bad.code}`;
+  return '';
+}
+async function send() {
+  const err = validate(); if (err) return toast(err, true);
+  const test = $('#optTest').checked;
+  const q = D.lines.reduce((s, l) => s + Number(l.qty), 0);
+  if (!confirm(`${test ? '【テスト】' : ''}この内容で送信します。\n\n直送先：${D.chokuso.name}\n帳合先：${D.choai.name}\n伝票日付：${slashDate(D.uriage)}\n${D.lines.length} 行／${q} 個`)) return;
+  const payload = { clientId: D.clientId, test, chokusoCode: D.chokuso.code, chokusoName: D.chokuso.name, choaiCode: D.choai.code, choaiName: D.choai.name, nijiCode: D.choai.niji || '', nijiName: D.choai.nijiName || '',
+    uriageDate: D.uriage, biko: D.biko, lines: D.lines.map(l => ({ code: l.code, name: l.name, jan: l.jan, qty: Number(l.qty) })) };
+  const view = draftAsOrder();
+  const b = $('#btnSend'); b.disabled = true; b.textContent = '送信中…';
+  try {
+    const j = await api('submit', { order: payload }, { timeout: 20000 });
+    const done = Object.assign(view, { no: j.no });
+    LS.set('ej_last', done);
+    D = newDraft(); save(); renderHead();
+    if (confirm(`送信しました。受注NO ${j.no}${j.notified === false ? '\n（Teamsへの通知はできませんでした）' : ''}\n\n確認用PDFを出しますか？`)) printOrder(done);
+  } catch (e) {
+    if (e.offline) {
+      enqueue(payload, view);
+      if (confirm('電波がないので「送信待ち」に入れました。\nつながったら自動で送ります（受注NOはそのとき付きます）。\n\n確認用PDFを出しますか？')) printOrder(Object.assign(view, { pending: true }));
+    } else if (!e.needLogin) toast(e.message, true);
+  }
+  finally { b.disabled = false; b.textContent = '送信'; }
+}
+
+/* ───────── 送信待ち（圏外で送った受注） ───────── */
+let OUT = LS.get('ej_outbox', []), flushing = false, needLogin = false;
+function saveOut() { LS.set('ej_outbox', OUT); renderNet(); if (cur === 'mine') renderOut(); }
+function enqueue(payload, view) {
+  OUT.push({ id: payload.clientId, payload, view, queuedAt: new Date().toLocaleString('ja-JP'), state: '待ち', error: '' });
+  D = newDraft(); save(); renderHead(); saveOut();
+}
+async function flush(manual) {
+  if (flushing || !OUT.length) return;
+  if (!navigator.onLine) { if (manual) toast('まだ電波がありません', true); return; }
+  flushing = true; renderNet();
+  const sent = [];
+  try {
+    for (const it of OUT.slice()) {
+      if (it.state === 'エラー' && !manual) continue;
+      try {
+        const j = await api('submit', { order: it.payload }, { interactive: !!manual, timeout: 30000 });
+        OUT = OUT.filter(x => x.id !== it.id); saveOut();
+        sent.push(j.no); LS.set('ej_last', Object.assign({}, it.view, { no: j.no, pending: false }));
+        needLogin = false;
+      } catch (e) {
+        if (e.offline) break;
+        if (e.needLogin) { needLogin = true; break; }
+        it.state = 'エラー'; it.error = e.message; saveOut();
+      }
+    }
+  } finally { flushing = false; renderNet(); }
+  if (sent.length) {
+    toast(`送信待ちの受注を送りました：受注NO ${sent.join('、')}`);
+    if (cur === 'mine') loadMine();
+  }
+}
+function renderNet() {
+  const n = $('#net'), wait = OUT.length, err = OUT.filter(x => x.state === 'エラー').length;
+  let cls = '', html = '';
+  if (!navigator.onLine) { cls = 'off'; html = `圏外です。入力はできます。送信すると「送信待ち」に入り、つながったら自動で送ります。${wait ? `（送信待ち ${wait} 件）` : ''}`; }
+  else if (wait && needLogin) { cls = 'login'; html = `<span class="grow">送信待ち ${wait} 件：サインインし直すと送ります</span><button class="btn" id="netLogin">サインイン</button>`; }
+  else if (wait) { cls = 'wait'; html = `<span class="grow">${flushing ? '送信待ちを送っています…' : `送信待ち ${wait} 件${err ? `（うちエラー ${err} 件）` : '（自動で送ります）'}`}</span><button class="btn" id="netShow">見る</button>${flushing ? '' : '<button class="btn" id="netSend">今すぐ送る</button>'}`; }
+  n.className = 'net ' + cls; n.innerHTML = html; n.classList.toggle('hidden', !html);
+  const t = $('#tabs button[data-tab=mine]'); if (t) t.textContent = wait ? `自分の受注（待ち${wait}）` : '自分の受注';
+}
+function renderOut() {
+  $('#outList').innerHTML = OUT.length ? '<div class="muted" style="margin:4px 0 6px">送信待ち（まだ保管サーバに届いていません）</div>' + OUT.map(it => {
+    const v = it.view, q = v.lines.reduce((s, l) => s + Number(l.qty), 0);
+    return `<div class="ord pend" data-id="${esc(it.id)}"><div class="hd"><div class="t">
+      <b>${it.state === 'エラー' ? '<span style="color:var(--ng)">送れません</span>' : '送信待ち'}</b> <span class="muted">${esc(it.queuedAt)}${it.payload.test ? '（テスト）' : ''}</span><br>
+      <span class="muted">帳合</span> ${esc(v.choai.name)}　<span class="muted">直送</span> ${esc(v.chokuso.name)}<br>
+      <span class="muted">伝票日付 ${esc(slashDate(v.uriage))}／${v.lines.length}行 ${q}個</span>
+      ${it.error ? `<br><span style="color:var(--ng)">${esc(it.error)}</span>` : ''}</div>
+      <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-o="print">PDF</button>${it.state === 'エラー' ? '<button class="btn sm" data-o="retry">もう一度送る</button>' : ''}<button class="btn sm" data-o="edit">入力に戻す</button><button class="btn sm ng" data-o="del">削除</button></div></div></div>`;
+  }).join('') : '';
+}
+function outAction(a, id) {
+  const it = OUT.find(x => x.id === id); if (!it) return;
+  if (a === 'print') printOrder(Object.assign({}, it.view, { pending: true }));
+  if (a === 'retry') { it.state = '待ち'; it.error = ''; saveOut(); flush(true); }
+  if (a === 'edit') {
+    if (D.lines.length && !confirm('入力中の内容を置き換えます。よろしいですか？')) return;
+    const v = it.view, p = it.payload;
+    D = { chokuso: v.chokuso, choai: v.choai, uriage: v.uriage, lines: v.lines.map(l => Object.assign({}, l)), biko: v.biko || '', clientId: p.clientId };
+    OUT = OUT.filter(x => x.id !== id); save(); saveOut(); renderHead(); show('entry'); toast('入力に戻しました。直して送信してください');
+  }
+  if (a === 'del' && confirm('この送信待ちを削除します。保管サーバには送られません。よろしいですか？')) { OUT = OUT.filter(x => x.id !== id); saveOut(); }
+}
+
+/* ───────── 自分の受注 ───────── */
+let mineRows = [];
+function orderCard(r, opt = {}) {
+  const lines = (r.lines || []).map(l => `<tr><td class="code">${esc(l.code)}</td><td>${esc(l.name)}</td><td class="n">${l.qty}</td></tr>`).join('');
+  return `<div class="ord" data-no="${esc(r['受注NO'])}">
+    <div class="hd">
+      ${opt.check ? `<input type="checkbox" class="sel" ${opt.checked ? 'checked' : ''} style="margin-top:4px">` : ''}
+      <div class="t"><b>No.${esc(r['受注NO'])}</b> <span class="pill st-${esc(r['状態'])}">${esc(r['状態'])}</span><br>
+        <span class="muted">帳合</span> ${esc(r['帳合先名'])}${r['二次店コード'] ? '／二次 ' + esc(r['二次店名']) : ''}　<span class="muted">直送</span> ${esc(r['直送先名'])}<br>
+        <span class="muted">伝票日付 ${esc(slashDate(r['売上日']))}／注文 ${esc(slashDate(r['注文日付']))}／${esc(r['営業担当'])}／${r['明細数']}行 ${r['合計数量']}個</span>
+        ${r['備考'] ? `<br><span class="muted">備考</span> ${esc(r['備考'])}` : ''}
+        ${r['取込日時'] ? `<br><span class="muted">取込 ${esc(r['取込日時'])} ${esc(r['取込者'])}</span>` : ''}
+      </div>
+      <div class="row" style="flex-wrap:wrap">${opt.buttons || ''}</div>
+    </div>
+    <details><summary class="muted">明細</summary><table>${lines}</table></details></div>`;
+}
+async function loadMine() {
+  renderOut();
+  if (!navigator.onLine) { $('#mineList').innerHTML = '<p class="muted">圏外のため、送信済みの受注は表示できません。</p>'; return; }
+  $('#mineList').innerHTML = '<p class="muted">読み込み中…</p>';
+  try {
+    mineRows = (await api('list', { scope: 'mine' })).orders;
+    $('#mineList').innerHTML = mineRows.length ? mineRows.map(r => orderCard(r, { buttons:
+      `<button class="btn sm" data-a="print">PDF</button><button class="btn sm" data-a="copy">複製</button>` +
+      (r['状態'] === '未取込' || r['状態'] === 'テスト' ? `<button class="btn sm ng" data-a="cancel">取消</button>` : '') })).join('')
+      : '<p class="muted">受注はまだありません。</p>';
+  } catch (e) { $('#mineList').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+async function mineAction(a, no) {
+  const r = mineRows.find(x => String(x['受注NO']) === String(no)); if (!r) return;
+  if (a === 'print') printOrder(rowAsOrder(r));
+  if (a === 'copy') {
+    if (D.lines.length && !confirm('入力中の内容を置き換えます。よろしいですか？')) return;
+    const c = M.cust.get(r['直送先コード']);
+    D = newDraft();
+    D.chokuso = { code: r['直送先コード'], name: r['直送先名'], addr: c && c.addr, tel: c && c.tel };
+    D.choai = { code: r['帳合先コード'], name: r['帳合先名'], niji: r['二次店コード'] || '', nijiName: r['二次店名'] || '' };
+    D.lines = r.lines.map(l => ({ code: l.code, name: l.name, jan: l.jan, qty: l.qty })); D.biko = r['備考'] || '';
+    save(); renderHead(); show('entry'); toast('複製しました。伝票日付を確認して送信してください');
+  }
+  if (a === 'cancel') {
+    if (!confirm(`受注NO ${no} を取り消します。よろしいですか？`)) return;
+    try { await api('cancel', { no }); toast('取り消しました'); loadMine(); } catch (e) { toast(e.message, true); }
+  }
+}
+
+/* ───────── 出荷事務 ───────── */
+let shipRows = [];
+const IMP_HEAD = ['受注NO','明細NO','注文日付','売上日','特約店コード','特約店名','二次店コード','二次店名','直送先コード','直送先名','発送先コード','発送先名','JANコード','JANコード省略','品名コード','品名名称','出荷予定数','処理区分1','処理区分2','処理区分名','出荷実績数','出荷予定残数','完了区分','処理結果'];
+async function loadShip() {
+  $('#shipList').innerHTML = '<p class="muted">読み込み中…</p>';
+  try {
+    const j = await api('list', { scope: 'ship' });
+    shipRows = j.orders;
+    drawShip();
+  } catch (e) { $('#shipList').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+function drawShip() {
+  const withTest = $('#shipTest').checked;
+  const open = shipRows.filter(r => r['状態'] === '未取込' || (withTest && r['状態'] === 'テスト')).sort((a, b) => a['受注NO'] - b['受注NO']);
+  const done = shipRows.filter(r => r['状態'] === '取込済');
+  $('#shipList').innerHTML = open.length ? open.map(r => orderCard(r, { check: true, checked: r['状態'] !== 'テスト', buttons: `<button class="btn sm" data-a="print">PDF</button>` })).join('') : '<div class="card muted">未取込の受注はありません。</div>';
+  $('#shipDoneList').innerHTML = done.length ? done.map(r => orderCard(r, { check: true, checked: false, buttons: `<button class="btn sm" data-a="print">PDF</button><button class="btn sm" data-a="undo">未取込に戻す</button>` })).join('') : '<p class="muted">ありません。</p>';
+  updShipSel();
+}
+function selectedShip() { return [...document.querySelectorAll('#vShip .ord')].filter(d => d.querySelector('.sel')?.checked).map(d => shipRows.find(r => String(r['受注NO']) === d.dataset.no)).filter(Boolean); }
+function updShipSel() { const s = selectedShip(); $('#shipSel').textContent = `${s.length} 件／${s.reduce((n, r) => n + (r.lines || []).length, 0)} 行を選択中`; }
+function impRows(orders) {
+  const out = [];
+  orders.forEach(r => r.lines.forEach(l => out.push({
+    受注NO: Number(r['受注NO']), 明細NO: l.seq, 注文日付: r['注文日付'], 売上日: r['売上日'],
+    特約店コード: r['帳合先コード'], 特約店名: r['帳合先名'], 二次店コード: r['二次店コード'] || '', 二次店名: r['二次店名'] || '',
+    直送先コード: r['直送先コード'], 直送先名: r['直送先名'], 発送先コード: r['直送先コード'], 発送先名: r['直送先名'],
+    JANコード: l.jan || '', JANコード省略: (l.jan || '').slice(-6), 品名コード: l.code, 品名名称: l.name, 出荷予定数: Number(l.qty),
+    処理区分1: '', 処理区分2: '', 処理区分名: r['備考'] || '', 出荷実績数: null, 出荷予定残数: null, 完了区分: '', 処理結果: ''
+  })));
+  return out;
+}
+function excelSerial(s) { const [y, m, d] = String(s).split('-').map(Number); return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5; }
+function downloadXls() {
+  const sel = selectedShip(); if (!sel.length) return toast('受注を選んでください', true);
+  const rows = impRows(sel), ws = {}, enc = XLSX.utils.encode_cell;
+  IMP_HEAD.forEach((h, c) => ws[enc({ r: 0, c })] = { t: 's', v: h });
+  rows.forEach((x, i) => IMP_HEAD.forEach((h, c) => {
+    const v = x[h], r = i + 1;
+    if (h === '注文日付' || h === '売上日') ws[enc({ r, c })] = { t: 'n', v: excelSerial(v), z: 'yyyy/mm/dd' };
+    else if (h === '受注NO' || h === '明細NO') ws[enc({ r, c })] = { t: 'n', v };
+    else if (h === '出荷予定数') ws[enc({ r, c })] = { t: 'n', v, z: '@' };
+    else if (v !== null) ws[enc({ r, c })] = { t: 's', v: String(v) };
+  }));
+  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: IMP_HEAD.length - 1 } });
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Imp出庫予定データ');
+  saveBlob(new Blob([XLSX.write(wb, { bookType: 'biff8', type: 'array' })], { type: 'application/vnd.ms-excel' }), 'Imp出庫予定データ.xls');
+  afterDownload(sel);
+}
+function downloadCsv() {
+  const sel = selectedShip(); if (!sel.length) return toast('受注を選んでください', true);
+  const q = v => { v = v == null ? '' : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const lines = [IMP_HEAD.join(',')].concat(impRows(sel).map(x => IMP_HEAD.map(h => q(h === '注文日付' || h === '売上日' ? slashDate(x[h]) : x[h])).join(',')));
+  const sjis = Encoding.convert(Encoding.stringToCode(lines.join('\r\n') + '\r\n'), { to: 'SJIS', from: 'UNICODE' });
+  const d = new Date();
+  saveBlob(new Blob([new Uint8Array(sjis)], { type: 'text/csv' }), `営業受注_${today().replace(/-/g, '')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.csv`);
+  afterDownload(sel);
+}
+function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function afterDownload(sel) {
+  const open = sel.filter(r => r['状態'] !== '取込済');
+  if (!open.length) return;
+  setTimeout(() => { if (confirm(`書き出しました。\nPOS への取り込みが終わったら「取込済にする」を押してください。\n\n今すぐ ${open.length} 件を取込済にしますか？`)) markDone(open); }, 400);
+}
+async function markDone(list, undo) {
+  list = list || selectedShip().filter(r => r['状態'] !== '取込済');
+  if (!list.length) return toast('受注を選んでください', true);
+  try { const j = await api('markImported', { nos: list.map(r => r['受注NO']), undo: !!undo }); toast(`${j.count} 件を${undo ? '未取込に戻しました' : '取込済にしました'}`); loadShip(); }
+  catch (e) { toast(e.message, true); }
+}
+
+function renderInfo() {
+  const sw = navigator.serviceWorker && navigator.serviceWorker.controller ? 'この端末に保存済み（圏外でも開けます）' : 'まだ保存されていません（一度つながった状態で開き直すと保存されます）';
+  $('#mInfo').innerHTML = `マスタ更新：${esc(M.version || '未受信')}<br>商品 ${M.products.length}／得意先 ${M.customers.length}／帳合 ${M.links.length}<br>アプリ：${sw}`;
+}
+let swReg = null;
+function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('eigyo-sw.js', { scope: './eigyo-juchu.html' }).then(r => { swReg = r; r.update().catch(() => {}); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', renderInfo);
+}
+
+/* ───────── 画面切り替え ───────── */
+let cur = 'entry';
+function show(tab) {
+  cur = tab;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#vEntry').classList.toggle('hidden', tab !== 'entry');
+  $('#vMine').classList.toggle('hidden', tab !== 'mine');
+  $('#vShip').classList.toggle('hidden', tab !== 'ship');
+  $('#vMenu').classList.toggle('hidden', tab !== 'menu');
+  $('#sumbar').classList.toggle('hidden', tab !== 'entry');
+  if (tab === 'mine') loadMine();
+  if (tab === 'ship') loadShip();
+  history.replaceState(null, '', tab === 'entry' ? location.pathname : '#' + tab);
+}
+
+/* ───────── 起動 ───────── */
+function wire() {
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); });
+  $('#btnMenu').onclick = () => show(cur === 'menu' ? 'entry' : 'menu');
+  $('#btnLogin').onclick = login;
+  $('#btnLogout').onclick = () => { if (confirm('サインアウトしますか？')) pca.logoutRedirect({ account }); };
+  $('#btnMasters').onclick = async () => { try { await loadMasters(true); toast('マスタを取り直しました'); } catch (e) { toast(e.message, true); } };
+  $('#btnReloadApp').onclick = async () => {
+    if (!navigator.onLine) return toast('圏外のため更新できません', true);
+    try { swReg && await swReg.update(); } catch {}
+    location.href = location.pathname + '?v=' + Date.now() + location.hash;
+  };
+  $('#outList').addEventListener('click', e => { const b = e.target.closest('button[data-o]'); if (b) outAction(b.dataset.o, b.closest('.ord').dataset.id); });
+  $('#net').addEventListener('click', async e => {
+    if (e.target.id === 'netSend') flush(true);
+    if (e.target.id === 'netShow') show('mine');
+    if (e.target.id === 'netLogin') { try { await token(true); } catch {} }
+  });
+  window.addEventListener('online', () => { renderNet(); setTimeout(() => flush(), 1500); });
+  window.addEventListener('offline', renderNet);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush(); });
+  setInterval(() => { if (OUT.length) flush(); }, 60000);
+  $('#optTest').checked = LS.get('ej_test', false);
+  $('#optTest').onchange = e => { LS.set('ej_test', e.target.checked); toast(e.target.checked ? 'テストとして送ります' : '本番として送ります'); };
+
+  bindPicker($('#qChokuso'), $('#lChokuso'), q => searchCust(q, false), c => setChokuso(c), custLine);
+  $('#chokusoClear').onclick = () => { D.chokuso = null; D.choai = null; save(); renderHead(); setTimeout(() => $('#qChokuso').focus(), 0); };
+  $('#selChoai').onchange = e => { const o = choaiOptions().find(x => x.key === e.target.value); D.choai = o ? pickOpt(o) : (D.choai && ckey(D.choai) === e.target.value ? D.choai : null); save(); };
+  $('#choaiOther').onclick = () => { $('#choaiOtherBox').classList.toggle('hidden'); $('#qChoai').focus(); };
+  bindPicker($('#qChoai'), $('#lChoai'), q => searchCust(q, true), c => { D.choai = { code: c.code, name: c.name, niji: '', nijiName: '' }; save(); renderHead(); $('#choaiOtherBox').classList.add('hidden'); }, c => `<span class="code">${esc(c.code)}</span> ${esc(c.name)}`);
+  $('#dUriage').onchange = e => { D.uriage = e.target.value; save(); };
+  $('#tBiko').oninput = e => { D.biko = e.target.value; save(); };
+
+  // 商品検索：完全一致（JAN・コード）なら Enter でそのまま追加（ハンディ・USBスキャナもこれで入る）
+  const qp = $('#qProd'), lp = $('#lProd'); let hits = [], hi = -1;
+  const drawP = () => {
+    hits = findProd(qp.value);
+    lp.innerHTML = hits.length ? hits.map((p, i) => `<div data-i="${i}" class="${i === hi ? 'hi' : ''}"><span class="code">${esc(p.code)}　${esc(p.jan || '')}</span><br>${esc(p.name)}</div>`).join('') : (qp.value.trim() ? '<div class="muted">見つかりません</div>' : '');
+    lp.classList.toggle('hidden', !qp.value.trim());
+  };
+  qp.addEventListener('input', () => { hi = -1; drawP(); });
+  qp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { hi = Math.min(hits.length - 1, hi + 1); drawP(); e.preventDefault(); return; }
+    if (e.key === 'ArrowUp') { hi = Math.max(0, hi - 1); drawP(); e.preventDefault(); return; }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const v = qp.value.trim(), ex = M.byJan.get(v) || M.byCode.get(v.toUpperCase());
+    const p = hi >= 0 ? hits[hi] : ex || (hits.length === 1 ? hits[0] : null);
+    if (p) { addProd(p); qp.value = ''; hi = -1; lp.classList.add('hidden'); }
+    else if (/^\d{8,14}$/.test(v)) toast('マスタに無いバーコードです：' + v, true);
+  });
+  lp.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (!d) return; addProd(hits[+d.dataset.i]); qp.value = ''; lp.classList.add('hidden'); qp.focus(); });
+
+  $('#tLines').addEventListener('click', e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    const i = +b.closest('tr').dataset.i, l = D.lines[i];
+    if (b.dataset.a === 'p') l.qty = Number(l.qty) + 1;
+    if (b.dataset.a === 'm') l.qty = Math.max(1, Number(l.qty) - 1);
+    if (b.dataset.a === 'd') D.lines.splice(i, 1);
+    save(); renderLines();
+  });
+  $('#tLines').addEventListener('change', e => {
+    if (e.target.dataset.a !== 'q') return;
+    const i = +e.target.closest('tr').dataset.i, v = Math.floor(Number(e.target.value));
+    D.lines[i].qty = v >= 1 ? v : 1; save(); renderLines();
+  });
+  $('#btnScan').onclick = startScan; $('#scanClose').onclick = stopScan;
+  $('#btnPrint').onclick = () => { if (!D.lines.length) return toast('商品を入れてください', true); printOrder(draftAsOrder()); };
+  $('#btnSend').onclick = send;
+  $('#btnClear').onclick = () => { if (confirm('入力中の内容をすべて消します。よろしいですか？')) { D = newDraft(); save(); renderHead(); } };
+
+  $('#btnMineReload').onclick = loadMine;
+  $('#mineList').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) mineAction(b.dataset.a, b.closest('.ord').dataset.no); });
+  $('#btnShipReload').onclick = loadShip;
+  $('#shipTest').onchange = drawShip;
+  $('#shipAll').onchange = e => { document.querySelectorAll('#shipList .sel').forEach(c => c.checked = e.target.checked); updShipSel(); };
+  $('#vShip').addEventListener('change', e => { if (e.target.classList.contains('sel')) updShipSel(); });
+  $('#vShip').addEventListener('click', e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    const r = shipRows.find(x => String(x['受注NO']) === b.closest('.ord').dataset.no); if (!r) return;
+    if (b.dataset.a === 'print') printOrder(rowAsOrder(r));
+    if (b.dataset.a === 'undo' && confirm(`受注NO ${r['受注NO']} を未取込に戻しますか？`)) markDone([r], true);
+  });
+  $('#btnXls').onclick = downloadXls; $('#btnCsv').onclick = downloadCsv; $('#btnDone').onclick = () => {
+    const s = selectedShip().filter(r => r['状態'] !== '取込済'); if (!s.length) return toast('未取込の受注を選んでください', true);
+    if (confirm(`${s.length} 件を取込済にします。POS への取り込みは終わりましたか？`)) markDone(s);
+  };
+  document.addEventListener('click', e => { if (!e.target.closest('.pick') && !e.target.matches('input[type=search]')) document.querySelectorAll('.pick').forEach(p => p.classList.add('hidden')); });
+}
+
+async function boot() {
+  $('#ver').textContent = '版 ' + APP_VER;
+  wire(); registerSW(); renderNet();
+  try { await initAuth(); } catch (e) { $('#vLoading').textContent = 'サインインの準備に失敗しました：' + e.message; return; }
+  if (!account) { $('#vLoading').classList.add('hidden'); $('#vLogin').classList.remove('hidden'); return; }
+  try {
+    let ship = false;
+    try { const me = await api('me', {}, { timeout: 12000 }); ME = me.user; ship = me.ship; LS.set('ej_me', { user: ME, ship }); }
+    catch (e) { const c = LS.get('ej_me', null); if (e.offline && c) { ME = c.user; ship = c.ship; } else throw e; }
+    $('#who').textContent = ME.name; $('#tabShip').classList.toggle('hidden', !ship);
+    await loadMasters(false);
+  } catch (e) { $('#vLoading').innerHTML = esc(e.message) + '<br><br><button class="btn" onclick="location.reload()">もう一度</button>'; return; }
+  $('#vLoading').classList.add('hidden');
+  renderHead();
+  const h = location.hash.slice(1);
+  show(['mine', 'ship'].includes(h) && (h !== 'ship' || !$('#tabShip').classList.contains('hidden')) ? h : 'entry');
+  renderNet(); renderInfo();
+  setTimeout(() => flush(), 1000);
+}
+boot();
+</script>
+</body>
+</html>
