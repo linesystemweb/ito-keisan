@@ -65,11 +65,19 @@ input:focus,select:focus,textarea:focus{outline:2px solid #8fc1f3;border-color:#
 .toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 16px;border-radius:8px;z-index:99;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.2)}
 .toast.err{background:var(--ng)}
 .center{text-align:center;padding:40px 12px}
-.scan{position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column}
-.scan video{flex:1;width:100%;object-fit:cover;min-height:0}
-.scan .bar{padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:#111;color:#fff;display:flex;gap:8px;align-items:center}
-.scan .frame{position:absolute;left:10%;right:10%;top:35%;height:22%;border:3px solid #7fc0ff;border-radius:12px;pointer-events:none}
-.scan .last{flex:1;font-size:13px;min-width:0}
+.btn.wide{display:block;width:100%;padding:12px;font-size:16px;margin-bottom:10px}
+.card{scroll-margin-top:110px}
+.scanbox{position:relative;width:100%;height:180px;border-radius:10px;overflow:hidden;background:#000;margin-bottom:10px}
+.scanbox video{width:100%;height:100%;object-fit:cover;display:block}
+.scanbox .frame{position:absolute;left:6%;right:6%;top:30%;height:40%;border:3px solid #7fc0ff;border-radius:10px;pointer-events:none;transition:border-color .15s,box-shadow .15s}
+.scanbox.hit .frame{border-color:#3ddc84;box-shadow:0 0 0 9999px rgba(61,220,132,.28)}
+.scanbox.miss .frame{border-color:#ff6b5e;box-shadow:0 0 0 9999px rgba(255,107,94,.25)}
+.scanbox .hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;color:#fff;font-size:12px;text-shadow:0 1px 2px #000}
+.msg{border-radius:10px;padding:10px 12px;margin-bottom:10px;font-weight:600;word-break:break-all}
+.msg.ok{background:#e3f6ea;color:#1d7a46}
+.msg.err{background:#fde7e5;color:#b3261e}
+.lines tr.flash{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:#c9f0d6}to{background:transparent}}
 .hidden{display:none!important}
 .net{margin:0 -12px;padding:6px 12px;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .net.off{background:#8a4b00;color:#fff}
@@ -83,7 +91,7 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
 @media print{
   @page{size:A4 portrait;margin:12mm}
   body{background:#fff}
-  header,main,.sumbar,.toast,.scan,footer{display:none!important}
+  header,main,.sumbar,.toast,footer{display:none!important}
   #print{display:block;font-size:11pt;color:#000}
   #print h1{font-size:18pt;text-align:center;margin:0 0 4mm;letter-spacing:.3em}
   #print .meta{display:flex;justify-content:space-between;gap:8mm;margin-bottom:4mm}
@@ -153,13 +161,15 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
       <div class="muted" style="margin-top:4px">注文日付は送信した日になります。</div>
     </div>
 
-    <div class="card">
+    <div class="card" id="prodCard">
       <h2><span class="step">4</span>商品</h2>
-      <div class="row">
-        <input type="search" id="qProd" class="grow" placeholder="バーコード・JAN・商品コード・商品名" autocomplete="off" enterkeyhint="search">
-        <button class="btn" id="btnScan" title="カメラで読む">📷</button>
-      </div>
+      <div class="msg hidden" id="pmsg" role="status" aria-live="polite"></div>
+      <button class="btn pri wide" id="btnScan" type="button">📷 バーコードを読む</button>
+      <div class="scanbox hidden" id="scanBox"><video id="video" playsinline muted></video><div class="frame"></div><div class="hint">バーコードを枠に合わせてください</div></div>
+      <button class="btn wide hidden" id="scanClose" type="button">カメラを閉じる</button>
+      <input type="search" id="qProd" placeholder="JAN・商品コード・商品名で検索" autocomplete="off" enterkeyhint="search">
       <div class="pick hidden" id="lProd"></div>
+      <div class="muted" style="margin:8px 0 4px">読んだ商品は下に入ります（新しいものが上）。同じ商品をもう一度読むと1つ増えます。</div>
       <table class="lines" id="tLines"></table>
       <div class="muted" id="linesEmpty" style="margin-top:6px">まだ商品がありません。</div>
     </div>
@@ -205,6 +215,7 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
     <div class="card">
       <h2>設定</h2>
       <label class="chk"><input type="checkbox" id="optTest">テストとして送る（受注NOが9xx番台になり、出荷事務の一覧には通常出ません）</label>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="optSound">バーコードを読んだときに音を鳴らす</label>
       <div style="margin-top:10px" class="muted" id="mInfo"></div>
       <div class="row" style="margin-top:10px;flex-wrap:wrap">
         <button class="btn" id="btnMasters">マスタを取り直す</button>
@@ -223,11 +234,6 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
   <button class="btn pri" id="btnSend">送信</button>
 </div></div>
 
-<div class="scan hidden" id="scan">
-  <video id="video" playsinline muted></video>
-  <div class="frame"></div>
-  <div class="bar"><div class="last" id="scanLast">バーコードを枠に合わせてください</div><button class="btn" id="scanClose">閉じる</button></div>
-</div>
 
 <div id="print"></div>
 
@@ -238,7 +244,7 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
 <script>
 'use strict';
 /* ───────── 設定（ここだけ書き換える） ───────── */
-const APP_VER = '2026-12-11 20:00';
+const APP_VER = '2026-12-11 22:00';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzx-wuyWsugAP49jGpPz0q5JG-srsYy2Il59vz_I5Pz9WLv9D4DXs8vIPbuyb8fb1z7/exec';
 const CLIENT_ID = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
 const TENANT_ID = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
@@ -316,13 +322,13 @@ async function api(action, body = {}, opt = {}) {
 }
 
 /* ───────── マスタ ───────── */
-const M = { products: [], customers: [], links: [], byCode: new Map(), byJan: new Map(), cust: new Map(), toks: new Set(), linksByRet: new Map(), version: '' };
+const M = { products: [], customers: [], links: [], byCode: new Map(), byJan: new Map(), janAll: new Map(), cust: new Map(), toks: new Set(), linksByRet: new Map(), version: '' };
 function buildIndex(d) {
   M.products = d.products.map(p => ({ code: p[0], name: p[1], jan: p[2], price: p[3], k: norm(p[0] + ' ' + p[1] + ' ' + p[2]) }));
   M.customers = d.customers.map(c => ({ code: c[0], name: c[1], tok: c[2], addr: c[3], tel: c[4], isTok: !!c[5], k: norm(c[0] + ' ' + c[1] + ' ' + c[2] + ' ' + c[4]) }));
   M.links = d.links; M.version = d.version;
-  M.byCode.clear(); M.byJan.clear(); M.cust.clear(); M.toks.clear(); M.linksByRet.clear();
-  M.products.forEach(p => { M.byCode.set(p.code.toUpperCase(), p); if (p.jan) M.byJan.set(p.jan, p); });
+  M.byCode.clear(); M.byJan.clear(); M.janAll.clear(); M.cust.clear(); M.toks.clear(); M.linksByRet.clear();
+  M.products.forEach(p => { M.byCode.set(p.code.toUpperCase(), p); if (p.jan) { if (!M.byJan.has(p.jan)) M.byJan.set(p.jan, p); if (!M.janAll.has(p.jan)) M.janAll.set(p.jan, []); M.janAll.get(p.jan).push(p); } });
   M.customers.forEach(c => { M.cust.set(c.code, c); if (c.isTok) M.toks.add(c.code); });
   M.links.forEach(([t, r, n]) => { M.toks.add(t); if (!M.linksByRet.has(r)) M.linksByRet.set(r, []); M.linksByRet.get(r).push({ t, n: n || '' }); });
 }
@@ -414,12 +420,33 @@ function findProd(q) {
   return res.slice(0, 60);
 }
 function addProd(p, qty = 1) {
-  const l = D.lines.find(x => x.code === p.code);
-  if (l) l.qty += qty; else D.lines.push({ code: p.code, name: p.name, jan: p.jan, qty });
+  let l = D.lines.find(x => x.code === p.code);
+  if (l) l.qty = Number(l.qty) + qty; else { l = { code: p.code, name: p.name, jan: p.jan, qty }; D.lines.unshift(l); }   // 新しい商品は上に
   save(); renderLines();
-  const i = D.lines.findIndex(x => x.code === p.code);
-  const row = document.querySelector(`#tLines tr[data-i="${i}"]`);
-  if (row) { row.style.background = '#fff6d6'; setTimeout(() => row.style.background = '', 700); }
+  const row = document.querySelector(`#tLines tr[data-i="${D.lines.indexOf(l)}"]`);
+  if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+  pmsg(`追加しました：${p.name}（${l.qty}個）`, 'ok');
+  return l;
+}
+/* 読み取り結果の表示（持ち出し登録アプリと同じ：緑＝入った／赤＝入らなかった） */
+function pmsg(text, kind) {
+  const m = $('#pmsg'); m.textContent = (kind === 'ok' ? '✓ ' : '✕ ') + text; m.className = 'msg ' + kind;
+  clearTimeout(pmsg.t); pmsg.t = setTimeout(() => m.classList.add('hidden'), kind === 'ok' ? 4000 : 7000);
+}
+let audioCtx = null;
+function beep(ok) {
+  if (!LS.get('ej_sound', true)) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
+    o.type = 'sine'; o.frequency.value = ok ? 1800 : 400;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + (ok ? 0.12 : 0.35));
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + (ok ? 0.13 : 0.36));
+  } catch {}
+}
+function scanFlash(ok) {
+  const b = $('#scanBox'); b.classList.remove('hit', 'miss'); void b.offsetWidth; b.classList.add(ok ? 'hit' : 'miss');
+  clearTimeout(scanFlash.t); scanFlash.t = setTimeout(() => b.classList.remove('hit', 'miss'), 700);
 }
 function renderLines() {
   $('#linesEmpty').classList.toggle('hidden', D.lines.length > 0);
@@ -436,24 +463,40 @@ function renderSum() {
 
 /* ───────── バーコード（カメラ） ───────── */
 let reader = null, lastScan = { code: '', t: 0 };
+/** バーコード1本を読んだとき（カメラ・ハンディ・USBスキャナ共通） */
+function onScanCode(raw, fromKey) {
+  const code = String(raw).trim(), now = Date.now();
+  if (!fromKey && code === lastScan.code && now - lastScan.t < 2500) return;   // カメラが同じバーコードを読み続けるのを防ぐ（ハンディは毎回入れる）
+  lastScan = { code, t: now };
+  const hits = M.janAll.get(code) || (M.byCode.get(code.toUpperCase()) ? [M.byCode.get(code.toUpperCase())] : []);
+  if (hits.length === 1) {
+    navigator.vibrate && navigator.vibrate(80); beep(true); scanFlash(true);
+    addProd(hits[0]);
+  } else if (hits.length > 1) {
+    navigator.vibrate && navigator.vibrate([60, 60, 60]); beep(false); scanFlash(false);
+    stopScan();
+    $('#qProd').value = code; $('#qProd').dispatchEvent(new Event('input'));
+    pmsg(`同じバーコードの商品が${hits.length}つあります。品番を確かめて下から選んでください`, 'err');
+  } else {
+    beep(false); scanFlash(false);
+    pmsg(`このバーコードは商品一覧にありません：${code}（商品名で検索してください）`, 'err');
+  }
+}
 async function startScan() {
-  if (!window.ZXing) return toast('カメラ読み取りの部品を読み込めませんでした', true);
-  $('#scan').classList.remove('hidden');
-  const hints = new Map(); hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.CODE_128]);
+  if (!window.ZXing) return pmsg('カメラ読み取りの部品を読み込めませんでした。商品名で検索してください', 'err');
+  beep.unlock = true; try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}   // iPhoneで音を出すため、ボタンを押したときに準備
+  $('#scanBox').classList.remove('hidden'); $('#scanClose').classList.remove('hidden'); $('#btnScan').classList.add('hidden');
+  $('#prodCard').scrollIntoView({ block: 'start', behavior: 'smooth' });   // 帯・カメラ・読んだ商品が1画面に入るように
+  const hints = new Map(); hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.CODE_128]);
   reader = new ZXing.BrowserMultiFormatReader(hints, 300);
   try {
-    await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, $('#video'), (res) => {
-      if (!res) return;
-      const code = res.getText(), now = Date.now();
-      if (code === lastScan.code && now - lastScan.t < 1800) return;
-      lastScan = { code, t: now };
-      const p = M.byJan.get(code) || M.byCode.get(code.toUpperCase());
-      if (p) { addProd(p); $('#scanLast').innerHTML = `✓ ${esc(p.name)}（${D.lines.find(x => x.code === p.code).qty}）`; navigator.vibrate && navigator.vibrate(60); }
-      else $('#scanLast').innerHTML = `<span style="color:#ff9b93">マスタに無いコード：${esc(code)}</span>`;
-    });
-  } catch (e) { stopScan(); toast('カメラを開けません：' + e.message, true); }
+    await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, $('#video'), (res) => { if (res) onScanCode(res.getText()); });
+  } catch (e) { stopScan(); pmsg('カメラが使えません。商品名やJANで検索してください（' + (e && e.message || e) + '）', 'err'); }
 }
-function stopScan() { try { reader && reader.reset(); } catch {} reader = null; $('#scan').classList.add('hidden'); }
+function stopScan() {
+  try { reader && reader.reset(); } catch {} reader = null;
+  $('#scanBox').classList.add('hidden'); $('#scanClose').classList.add('hidden'); $('#btnScan').classList.remove('hidden');
+}
 
 /* ───────── 確認用PDF（印刷） ───────── */
 function printOrder(o) {
@@ -753,6 +796,8 @@ function wire() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush(); });
   setInterval(() => { if (OUT.length) flush(); }, 60000);
   $('#optTest').checked = LS.get('ej_test', false);
+  $('#optSound').checked = LS.get('ej_sound', true);
+  $('#optSound').onchange = e => { LS.set('ej_sound', e.target.checked); if (e.target.checked) beep(true); };
   $('#optTest').onchange = e => { LS.set('ej_test', e.target.checked); toast(e.target.checked ? 'テストとして送ります' : '本番として送ります'); };
 
   bindPicker($('#qChokuso'), $('#lChokuso'), q => searchCust(q, false), c => setChokuso(c), custLine);
@@ -778,8 +823,8 @@ function wire() {
     e.preventDefault();
     const v = qp.value.trim(), ex = M.byJan.get(v) || M.byCode.get(v.toUpperCase());
     const p = hi >= 0 ? hits[hi] : ex || (hits.length === 1 ? hits[0] : null);
+    if (/^\d{8,14}$/.test(v) && hi < 0) { qp.value = ''; lp.classList.add('hidden'); onScanCode(v, true); return; }   // ハンディ・USBスキャナ
     if (p) { addProd(p); qp.value = ''; hi = -1; lp.classList.add('hidden'); }
-    else if (/^\d{8,14}$/.test(v)) toast('マスタに無いバーコードです：' + v, true);
   });
   lp.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (!d) return; addProd(hits[+d.dataset.i]); qp.value = ''; lp.classList.add('hidden'); qp.focus(); });
 
