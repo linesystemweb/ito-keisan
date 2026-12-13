@@ -88,10 +88,34 @@ input:focus,select:focus,textarea:focus{outline:2px solid #8fc1f3;border-color:#
 .chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
 footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
 #print{display:none}
+.modal{position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:70;display:flex;align-items:flex-end;justify-content:center}
+.modal .panel{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+@media(min-width:600px){.modal{align-items:center}.modal .panel{border-radius:14px}}
+.modal h3{margin:0 0 4px;font-size:17px}
+.modal .done{background:#e3f6ea;color:#1d7a46;border-radius:10px;padding:10px 12px;font-weight:600;margin-bottom:12px}
+.modal .pend{background:#fff3d6;color:#6b4200}
+.prevbox{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#f3f4f6;margin:8px 0 12px;position:relative}
+.prevbox .scaler{transform-origin:top left}
+.copyStage{position:fixed;left:-10000px;top:0;pointer-events:none}
+.cpage{width:794px;height:1123px;background:#fff;color:#111;box-sizing:border-box;padding:56px 60px 48px;font:14px/1.5 "Hiragino Sans","Yu Gothic","Meiryo",sans-serif;position:relative}
+.cpage h1{font-size:28px;letter-spacing:.4em;text-align:center;margin:0 0 22px;font-weight:700}
+.cpage .top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:18px}
+.cpage .to{font-size:22px;font-weight:700;border-bottom:2px solid #111;padding-bottom:4px;min-width:330px}
+.cpage .meta td{padding:2px 0 2px 14px;font-size:13px}
+.cpage .meta td:first-child{color:#555;padding-left:0}
+.cpage .lead{margin:4px 0 12px;font-size:13px}
+.cpage table.items{width:100%;border-collapse:collapse}
+.cpage table.items th,.cpage table.items td{border:1px solid #333;padding:6px 8px;font-size:13px}
+.cpage table.items th{background:#eef1f5;font-weight:600}
+.cpage td.n{text-align:right;white-space:nowrap}
+.cpage .note{border:1px solid #333;padding:8px 10px;margin-top:12px;min-height:44px;white-space:pre-wrap;font-size:13px}
+.cpage .from{position:absolute;left:60px;right:60px;bottom:44px;display:flex;justify-content:space-between;align-items:flex-end;font-size:12.5px;border-top:1px solid #bbb;padding-top:10px}
+.cpage .from b{font-size:15px}
+.cpage .pg{position:absolute;right:60px;top:24px;font-size:11px;color:#777}
 @media print{
   @page{size:A4 portrait;margin:12mm}
   body{background:#fff}
-  header,main,.sumbar,.toast,footer{display:none!important}
+  header,main,.sumbar,.toast,footer,.modal,.copyStage{display:none!important}
   #print{display:block;font-size:11pt;color:#000}
   #print h1{font-size:18pt;text-align:center;margin:0 0 4mm;letter-spacing:.3em}
   #print .meta{display:flex;justify-content:space-between;gap:8mm;margin-bottom:4mm}
@@ -104,6 +128,16 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
   #print .note{border:1px solid #000;min-height:14mm;padding:2mm 3mm;margin-top:3mm;white-space:pre-wrap}
   #print .foot{margin-top:4mm;font-size:9pt;display:flex;justify-content:space-between}
   #print .draft{color:#b3261e;font-weight:bold}
+  #print .copyprint{zoom:.88}
+  #print .cpage h1{font-size:28px;letter-spacing:.4em;margin:0 0 22px;text-align:center}
+  #print .cpage table.meta td{border:0;padding:2px 0 2px 14px;font-size:13px}
+  #print .cpage table.meta td:first-child{padding-left:0;color:#555}
+  #print .cpage table.items{margin-top:0}
+  #print .cpage table.items th,#print .cpage table.items td{border:1px solid #333;padding:6px 8px;font-size:13px}
+  #print .cpage table.items th{background:#eef1f5}
+  #print .cpage .note{border:1px solid #333;padding:8px 10px;margin-top:12px;min-height:44px;font-size:13px}
+  #print .copyprint .cpage{page-break-after:always;break-after:page}
+  #print .copyprint .cpage:last-child{page-break-after:auto;break-after:auto}
 }
 </style>
 </head>
@@ -235,6 +269,19 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
 
 
 <div id="print"></div>
+<div class="modal hidden" id="copyModal"><div class="panel">
+  <div id="cmDone"></div>
+  <h3>お店への控え（ご注文控え）</h3>
+  <div class="muted" id="cmTo"></div>
+  <div class="prevbox" id="cmPrev"></div>
+  <div class="muted" id="cmState" style="margin-bottom:8px">控えを作っています…</div>
+  <button class="btn pri wide" id="cmShare" disabled>📤 LINEで送る</button>
+  <button class="btn wide cmNeed" id="cmMail" disabled>✉ メールで送る</button>
+  <button class="btn wide" id="cmPrintCopy">🖨 控えを印刷する</button>
+  <button class="btn wide" id="cmClose">閉じる</button>
+  <div style="text-align:center;margin-top:4px"><button class="btn sm" id="cmPrint" style="border:0;color:var(--sub)">社内用の確認書を印刷</button></div>
+</div></div>
+<div class="copyStage" id="copyStage" aria-hidden="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -243,7 +290,7 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
 <script>
 'use strict';
 /* ───────── 設定（ここだけ書き換える） ───────── */
-const APP_VER = '2026-12-11 23:00';
+const APP_VER = '2026-12-13 11:00';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzx-wuyWsugAP49jGpPz0q5JG-srsYy2Il59vz_I5Pz9WLv9D4DXs8vIPbuyb8fb1z7/exec';
 const CLIENT_ID = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
 const TENANT_ID = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
@@ -526,6 +573,123 @@ function rowAsOrder(r) {
     chokuso: { code: r['直送先コード'], name: r['直送先名'], addr: c.addr, tel: c.tel }, lines: r.lines, biko: r['備考'], staff: r['営業担当'] };
 }
 
+/* ───────── お店への控え（PDFを作ってLINEなどで送る）─────────
+   内職伝票アプリと同じ作り：iPhoneはタップから間があくと共有シートを開かないため、
+   控えの画面を出した時点でPDFを先に作っておき、「送る」では共有するだけにする。 */
+const LIBS = {
+  html2canvas: { global: 'html2canvas', urls: ['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'] },
+  jspdf: { global: 'jspdf', urls: ['https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js'] }
+};
+const _libs = {};
+function loadScript(src) { return new Promise((ok, ng) => { const t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = () => ng(new Error('読み込み失敗')); document.head.appendChild(t); }); }
+function loadLib(name) {
+  if (_libs[name]) return _libs[name];
+  const L = LIBS[name];
+  return (_libs[name] = (async () => { if (window[L.global]) return true; for (const u of L.urls) { try { await loadScript(u); if (window[L.global]) return true; } catch {} } return false; })());
+}
+const COMPANY = { name: '株式会社ラインシステム', addr: '〒630-8453 奈良市西九条町2-5-10', tel: 'TEL 0742-64-7555' };
+const ROWS_PER_PAGE = 20;
+function copyPagesHtml(o) {
+  const lines = o.lines || [], pages = Math.max(1, Math.ceil(lines.length / ROWS_PER_PAGE));
+  const total = lines.reduce((s, l) => s + Number(l.qty), 0);
+  const noTxt = o.no ? esc(o.no) : '受付中（番号は後ほど）';
+  let html = '';
+  for (let p = 0; p < pages; p++) {
+    const part = lines.slice(p * ROWS_PER_PAGE, (p + 1) * ROWS_PER_PAGE);
+    const last = p === pages - 1;
+    html += `<div class="cpage">
+      ${pages > 1 ? `<div class="pg">${p + 1} / ${pages}</div>` : ''}
+      <h1>ご注文控え</h1>
+      <div class="top">
+        <div><div class="to">${esc(o.chokuso ? o.chokuso.name : '')}　様</div>
+          <div class="lead">このたびはご注文いただき、ありがとうございます。<br>下記の内容で承りました。</div></div>
+        <table class="meta"><tr><td>受注NO</td><td>${noTxt}</td></tr>
+          <tr><td>ご注文日</td><td>${esc(slashDate(o.chumon))}</td></tr>
+          <tr><td>伝票日付</td><td>${esc(slashDate(o.uriage))}</td></tr>
+          ${o.choai ? `<tr><td>帳合先</td><td>${esc(o.choai.name)}${o.choai.niji ? '／' + esc(o.choai.nijiName || '') : ''}</td></tr>` : ''}</table>
+      </div>
+      <table class="items"><thead><tr><th style="width:40px">No</th><th>品名</th><th style="width:92px">品番</th><th style="width:128px">JAN</th><th style="width:64px">数量</th></tr></thead><tbody>
+        ${part.map((l, i) => `<tr><td class="n">${p * ROWS_PER_PAGE + i + 1}</td><td>${esc(l.name)}</td><td>${esc(l.code)}</td><td>${esc(l.jan || '')}</td><td class="n">${l.qty}</td></tr>`).join('')}
+        ${last ? `<tr><td colspan="4" style="text-align:right">合計　${lines.length}品目</td><td class="n"><b>${total}</b></td></tr>` : ''}
+      </tbody></table>
+      ${last && o.biko ? `<div class="note"><b style="font-size:12px;color:#555">備考</b>\n${esc(o.biko)}</div>` : ''}
+      <div class="from"><div><b>${COMPANY.name}</b><br>${COMPANY.addr}<br>${COMPANY.tel}</div><div>担当：${esc(o.staff || '')}</div></div>
+    </div>`;
+  }
+  return html;
+}
+let COPY_ERR = '';
+async function buildCopyPdf(o) {
+  const [okC, okP] = await Promise.all([loadLib('html2canvas'), loadLib('jspdf')]);
+  if (!okC || !okP) { COPY_ERR = 'PDFを作る部品を読み込めませんでした（電波をご確認ください）'; return null; }
+  const stage = $('#copyStage'); stage.innerHTML = copyPagesHtml(o);
+  try {
+    const doc = new jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pages = [...stage.querySelectorAll('.cpage')];
+    for (let i = 0; i < pages.length; i++) {
+      const c = await html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', width: 794, height: 1123, windowWidth: 794, windowHeight: 1123, scrollX: 0, scrollY: 0 });
+      if (i) doc.addPage();
+      doc.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    }
+    return doc.output('blob');
+  } catch (e) { COPY_ERR = 'PDFに変換できませんでした：' + e.message; return null; }
+  finally { stage.innerHTML = ''; }
+}
+function copyFileName(o) { return `ご注文控え(${o.no || '受付中'}).pdf`; }
+let CM = null;   // { o, blob, building }
+function openCopy(o, head) {
+  CM = { o, blob: null, building: null };
+  $('#cmDone').innerHTML = head || '';
+  $('#cmTo').textContent = `${o.chokuso ? o.chokuso.name : ''} 様あて／${(o.lines || []).length}品目`;
+  // 1ページ目の見た目を小さく表示
+  const box = $('#cmPrev'); box.innerHTML = `<div class="scaler">${copyPagesHtml(o)}</div>`;
+  box.querySelectorAll('.cpage').forEach((pg, i) => { if (i) pg.remove(); });
+  $('#cmState').textContent = '控えを作っています…'; $('#cmShare').disabled = $('#cmMail').disabled = true;
+  $('#copyModal').classList.remove('hidden');
+  const w = box.clientWidth || 320, sc = w / 794; const sclr = box.querySelector('.scaler');   // 表示してから幅を測る
+  sclr.style.transform = `scale(${sc})`; box.style.height = Math.round(1123 * sc) + 'px';
+  const me = CM;
+  me.building = buildCopyPdf(o).then(b => {
+    me.blob = b; me.building = null;
+    if (CM !== me) return;
+    $('#cmShare').disabled = $('#cmMail').disabled = !b;
+    $('#cmState').textContent = b ? '準備ができました。送り方を選んでください。' : COPY_ERR + '（印刷はできます）';
+  });
+}
+function closeCopy() { CM = null; $('#copyModal').classList.add('hidden'); }
+function copyMailText(o) {
+  return `${o.chokuso ? o.chokuso.name : ''} 様\n\nいつもお世話になっております。\nご注文いただいた内容の控えをお送りします${o.no ? '（受注NO ' + o.no + '）' : ''}。\nご確認のほど、よろしくお願いいたします。\n\n${COMPANY.name}\n担当：${o.staff || ''}\n${COMPANY.tel}`;
+}
+/** kind: 'line'（LINEなど）／'mail'（メール） */
+async function shareCopy(kind) {
+  if (!CM) return;
+  const o = CM.o, blob = CM.blob || (CM.building ? await CM.building : null);
+  if (!blob) return toast(COPY_ERR || 'PDFを作れませんでした', true);
+  const name = copyFileName(o);
+  const file = new File([blob], name, { type: 'application/pdf' });
+  const subject = `ご注文控え${o.no ? '（受注NO ' + o.no + '）' : ''}`;
+  const text = kind === 'mail' ? copyMailText(o)
+    : `${o.chokuso ? o.chokuso.name : ''} 様\nご注文の控えをお送りします${o.no ? '（受注NO ' + o.no + '）' : ''}。\n${COMPANY.name}`;
+  // スマホ：共有画面を開く（LINE・メールなどを選べる。メールならPDFが添付された状態で開く）
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: subject, text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  // 共有画面にPDFを渡せない端末（PCなど）は、いったん保存してから手で送る
+  saveBlob(blob, name);
+  if (kind === 'mail') {
+    alert('PDFを保存しました。\nこのあと開くメールに、保存した「' + name + '」を添付して送ってください。');
+    location.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+  } else {
+    alert('この端末は共有画面にPDFを渡せないため、PDFを保存しました。\n保存したファイルを LINE で送ってください。');
+  }
+}
+/** お店向けの「ご注文控え」をそのまま印刷する */
+function printCopy(o) {
+  $('#print').innerHTML = `<div class="copyprint">${copyPagesHtml(o)}</div>`;
+  setTimeout(() => window.print(), 50);
+}
+
 /* ───────── 送信 ───────── */
 function validate() {
   if (!D.chokuso) return '直送先を選んでください';
@@ -550,11 +714,11 @@ async function send() {
     const done = Object.assign(view, { no: j.no });
     LS.set('ej_last', done);
     D = newDraft(); save(); renderHead();
-    if (confirm(`送信しました。受注NO ${j.no}${j.notified === false ? '\n（Teamsへの通知はできませんでした）' : ''}\n\n確認用PDFを出しますか？`)) printOrder(done);
+    openCopy(done, `<div class="done">✓ 送信しました。受注NO ${esc(j.no)}${j.notified === false ? '<br><span style="font-weight:400">（Teamsへの通知はできませんでした）</span>' : ''}</div>`);
   } catch (e) {
     if (e.offline) {
       enqueue(payload, view);
-      if (confirm('電波がないので「送信待ち」に入れました。\nつながったら自動で送ります（受注NOはそのとき付きます）。\n\n確認用PDFを出しますか？')) printOrder(Object.assign(view, { pending: true }));
+      openCopy(Object.assign(view, { pending: true }), '<div class="done pend">電波がないので「送信待ち」に入れました。つながったら自動で送ります（受注NOはそのとき付きます）。</div>');
     } else if (!e.needLogin) toast(e.message, true);
   }
   finally { b.disabled = false; b.textContent = '送信'; }
@@ -609,12 +773,13 @@ function renderOut() {
       <span class="muted">帳合</span> ${esc(v.choai.name)}　<span class="muted">直送</span> ${esc(v.chokuso.name)}<br>
       <span class="muted">伝票日付 ${esc(slashDate(v.uriage))}／${v.lines.length}行 ${q}個</span>
       ${it.error ? `<br><span style="color:var(--ng)">${esc(it.error)}</span>` : ''}</div>
-      <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-o="print">PDF</button>${it.state === 'エラー' ? '<button class="btn sm" data-o="retry">もう一度送る</button>' : ''}<button class="btn sm" data-o="edit">入力に戻す</button><button class="btn sm ng" data-o="del">削除</button></div></div></div>`;
+      <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-o="copy">控え</button><button class="btn sm" data-o="print">PDF</button>${it.state === 'エラー' ? '<button class="btn sm" data-o="retry">もう一度送る</button>' : ''}<button class="btn sm" data-o="edit">入力に戻す</button><button class="btn sm ng" data-o="del">削除</button></div></div></div>`;
   }).join('') : '';
 }
 function outAction(a, id) {
   const it = OUT.find(x => x.id === id); if (!it) return;
   if (a === 'print') printOrder(Object.assign({}, it.view, { pending: true }));
+  if (a === 'copy') openCopy(Object.assign({}, it.view, { pending: true }));
   if (a === 'retry') { it.state = '待ち'; it.error = ''; saveOut(); flush(true); }
   if (a === 'edit') {
     if (D.lines.length && !confirm('入力中の内容を置き換えます。よろしいですか？')) return;
@@ -649,7 +814,7 @@ async function loadMine() {
   try {
     mineRows = (await api('list', { scope: 'mine' })).orders;
     $('#mineList').innerHTML = mineRows.length ? mineRows.map(r => orderCard(r, { buttons:
-      `<button class="btn sm" data-a="print">PDF</button><button class="btn sm" data-a="copy">複製</button>` +
+      `<button class="btn sm" data-a="sharecopy">控え</button><button class="btn sm" data-a="print">PDF</button><button class="btn sm" data-a="copy">複製</button>` +
       (r['状態'] === '未取込' || r['状態'] === 'テスト' ? `<button class="btn sm ng" data-a="cancel">取消</button>` : '') })).join('')
       : '<p class="muted">受注はまだありません。</p>';
   } catch (e) { $('#mineList').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
@@ -657,6 +822,7 @@ async function loadMine() {
 async function mineAction(a, no) {
   const r = mineRows.find(x => String(x['受注NO']) === String(no)); if (!r) return;
   if (a === 'print') printOrder(rowAsOrder(r));
+  if (a === 'sharecopy') openCopy(rowAsOrder(r));
   if (a === 'copy') {
     if (D.lines.length && !confirm('入力中の内容を置き換えます。よろしいですか？')) return;
     const c = M.cust.get(r['直送先コード']);
@@ -843,6 +1009,10 @@ function wire() {
   $('#btnScan').onclick = startScan; $('#scanClose').onclick = stopScan;
   $('#btnPrint').onclick = () => { if (!D.lines.length) return toast('商品を入れてください', true); printOrder(draftAsOrder()); };
   $('#btnSend').onclick = send;
+  $('#cmShare').onclick = () => shareCopy('line'); $('#cmMail').onclick = () => shareCopy('mail'); $('#cmClose').onclick = closeCopy;
+  $('#cmPrintCopy').onclick = () => { if (CM) printCopy(CM.o); };
+  $('#cmPrint').onclick = () => { if (CM) printOrder(CM.o); };
+  $('#copyModal').addEventListener('click', e => { if (e.target.id === 'copyModal') closeCopy(); });
   $('#btnClear').onclick = () => { if (confirm('入力中の内容をすべて消します。よろしいですか？')) { D = newDraft(); save(); renderHead(); } };
 
   $('#btnMineReload').onclick = loadMine;

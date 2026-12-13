@@ -4,14 +4,16 @@
  * - 部品（jsdelivr の版指定URL）：中身が変わらないので、保存済みを優先
  * - 保管サーバ（script.google.com）への送信には触らない
  */
-const VER = '2026-12-11-4';
+const VER = '2026-12-13-1';
 const CACHE = 'eigyo-juchu-' + VER;
 const PAGE = new URL('eigyo-juchu.html', self.registration.scope.replace(/eigyo-juchu\.html.*$/, '')).href;
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js',
   'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
   'https://cdn.jsdelivr.net/npm/encoding-japanese@2.2.0/encoding.min.js',
-  'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'
+  'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
+  'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+  'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js'
 ];
 
 self.addEventListener('install', e => {
