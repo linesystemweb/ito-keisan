@@ -675,7 +675,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-12-14 v58';
+  const APP_VER     = '2026-12-14 v59';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -2874,6 +2874,8 @@
       th  : `border-bottom:2px solid #000;${pad};font-size:.84em;letter-spacing:.04em;word-break:keep-all`
     };
   }
+  // 規格などの長い文字は「/」の後ろで折り返す（数字の途中で切れて読み違えないように）
+  function wbr(v){ return esc(v).replace(/\//g, '/<wbr>'); }
   function orderDocHtml(o, base, opt){
     opt = opt || {};
     const first = opt.first !== false, last = opt.last !== false;
@@ -2882,7 +2884,9 @@
     let net = 0, usdNet = 0, askPrice = 0;
     const hasPack = o.lines.some(l=>String(l.pack||'').trim());
     const hasDue  = o.lines.some(l=>String(l.due||'').trim());
-    const head = [['No','c',4],['商品コード','l',19],['商品名','l',27],['規格','l',12]]
+    // 商品コードが1つも無い注文は、その分を規格欄に回す（長い規格が読みやすくなる）
+    const hasCode = o.lines.some(l=>l.name && String(l.code||'').trim());
+    const head = [['No','c',4],['商品コード','l',hasCode?19:9],['商品名','l',27],['規格','l',hasCode?12:22]]
       .concat(hasPack?[['荷姿','l',9]]:[])
       .concat([['数量','r',10],['単位','l',6],['単価','r',9],['金額','r',13]])
       .concat(hasDue?[['納期・着指定','l',11]]:[]);
@@ -2900,7 +2904,7 @@
       const amt = (l.qty!=null && p!=null) ? l.qty*p : null;
       const spec = [l.size,l.color,l.form].filter(Boolean).join('　');
       return `<tr><td style="${MD.tdn}">${l.no}</td><td style="${MD.td}">${esc(l.code||'')}</td>`
-        + `<td style="${MD.td}">${esc(l.name)}</td><td style="${MD.tdc}">${esc(spec)}</td>`
+        + `<td style="${MD.td}">${esc(l.name)}</td><td style="${MD.tdc}">${wbr(spec)}</td>`
         + (hasPack?`<td style="${MD.tdc}">${esc(l.pack||'')}</td>`:'')
         + `<td style="${MD.tdr}">${numf(l.qty)}</td><td style="${MD.tdn}">${esc(l.unit||'')}</td>`
         + `<td style="${MD.tdr}">${p==null?'ご提示ください':(l.cur==='USD'?'US$':'¥')+numf(p)}</td>`
