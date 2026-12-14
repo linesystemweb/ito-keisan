@@ -675,7 +675,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-12-14 v59';
+  const APP_VER     = '2026-12-14 v60';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -969,6 +969,38 @@
     })});
     return !!(r && r.ok);
   }
+  // ---------- 注文書の体裁チェック ----------
+  // FAXと同じ大きさ（A4・余白14mm＝幅688px、文字13px）で注文書を組んでみて、
+  // 欄からはみ出して隣の数字に重なる文字がないか確かめる。
+  // 重なりがあれば、自動FAX・FAX用PDFには出さず、どこが重なるかを知らせる。
+  function layoutProblems(o){
+    const out = [];
+    let html = '';
+    try{ html = orderDocHtml(o, 13); }catch(e){ return ['注文書を組めませんでした（' + e.message + '）']; }
+    if(/style="undefined"|undefined;|NaN/.test(html)) out.push('注文書の書式に抜けがあります（プログラムの不具合）');
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-20000px;top:0;width:688px;background:#fff';
+    box.innerHTML = html;
+    document.body.appendChild(box);
+    try{
+      box.querySelectorAll('table').forEach(t => {
+        const heads = Array.prototype.map.call(t.querySelectorAll('th'), th => th.textContent.trim());
+        if(!heads.length) return;
+        Array.prototype.slice.call(t.rows, 1).forEach((tr, ri) => {
+          Array.prototype.forEach.call(tr.cells, (td, ci) => {
+            if(td.scrollWidth > td.clientWidth + 1){
+              out.push((ri + 1) + '行目の「' + (heads[ci] || '欄') + '」（' + td.textContent.trim().slice(0, 20) + '）');
+            }
+          });
+        });
+      });
+    } finally { box.remove(); }
+    return out;
+  }
+  function layoutProblemText(list){
+    return '注文書の文字が欄からはみ出して、隣の数字に重なります：' + list.join('、')
+      + '。この内容はFAXで読めなくなるため、送信を止めました。南出さんに連絡してください。';
+  }
   function faxStandaloneHtml(o){
     return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>'
       + esc(o.no) + '</title><style>@page{size:A4;margin:14mm}body{margin:0;background:#fff}</style>'
@@ -976,6 +1008,9 @@
   }
   async function storeFaxHtml(o){
     if(!isFaxSupplier(o.supplier)) return false;
+    storeFaxHtml.why = '';
+    const bad = layoutProblems(o);
+    if(bad.length){ storeFaxHtml.why = layoutProblemText(bad); return false; }
     const html = faxStandaloneHtml(o);
     if(html.length > 45000) return false;        // 保管サーバの1マスに収まらないときは手送りに任せる
     const r = await api('putSetting', { key: 'faxhtml:' + o.id, value: html });
@@ -1612,6 +1647,7 @@
         el('saveMsg').textContent += '　備考に「テスト」とあるので、自動送信はしません。';
       } else if(isFaxSupplier(order.supplier)){
         const put = await storeFaxHtml(order);
+        if(!put && storeFaxHtml.why) el('saveMsg').textContent += '　' + storeFaxHtml.why;
         if(put) el('saveMsg').textContent += order.status === 'pending'
           ? '　承認されると自動でFAX送信されます。'
           : '　まもなく自動でFAX送信されます。';
@@ -1660,6 +1696,10 @@
     // 画面も紙も同じ組み方。大きさだけ画面用に少し大きくする。
     el('sheet').innerHTML = orderDocHtml(o, 19);
     el('previewCard').hidden = false;
+    try{
+      const bad = layoutProblems(o);
+      el('mailHint').textContent = bad.length ? '⚠ ' + layoutProblemText(bad) : '';
+    }catch(e){}
     if(el('mailsheet')) showPaperView();
   }
   // プレビューの切り替え（紙・FAX版 ⇄ メール版）
@@ -2838,6 +2878,8 @@
     }
     showSheet(o);
     const hint = el('mailHint');
+    const bad = layoutProblems(o);
+    if(bad.length){ hint.textContent = layoutProblemText(bad); return; }
     hint.textContent = 'PDFを作っています…';
     let blob, ext = 'pdf';
     try{
@@ -2886,9 +2928,11 @@
     const hasDue  = o.lines.some(l=>String(l.due||'').trim());
     // 商品コードが1つも無い注文は、その分を規格欄に回す（長い規格が読みやすくなる）
     const hasCode = o.lines.some(l=>l.name && String(l.code||'').trim());
+    const hasUsd  = o.lines.some(l=>l.name && l.cur==='USD');
     const head = [['No','c',4],['商品コード','l',hasCode?19:9],['商品名','l',27],['規格','l',hasCode?12:22]]
       .concat(hasPack?[['荷姿','l',9]]:[])
-      .concat([['数量','r',10],['単位','l',6],['単価','r',9],['金額','r',13]])
+      // ドル建て（US$4.25 など）は文字が長いので、単価・金額の欄を少し広げる
+      .concat([['数量','r',10],['単位','l',6],['単価','r',hasUsd?11:9],['金額','r',hasUsd?15:13]])
       .concat(hasDue?[['納期・着指定','l',11]]:[]);
     const sum = head.reduce((a,x)=>a+x[2],0);
     const ths = head.map(x=>`<th width="${(x[2]*100/sum).toFixed(1)}%" style="${MD.th};text-align:${x[1]==='r'?'right':'left'}">${x[0]}</th>`).join('');
@@ -2905,11 +2949,12 @@
       const spec = [l.size,l.color,l.form].filter(Boolean).join('　');
       return `<tr><td style="${MD.tdn}">${l.no}</td><td style="${MD.td}">${esc(l.code||'')}</td>`
         + `<td style="${MD.td}">${esc(l.name)}</td><td style="${MD.tdc}">${wbr(spec)}</td>`
-        + (hasPack?`<td style="${MD.tdc}">${esc(l.pack||'')}</td>`:'')
+        + (hasPack?`<td style="${MD.tdc}">${wbr(l.pack||'')}</td>`:'')
         + `<td style="${MD.tdr}">${numf(l.qty)}</td><td style="${MD.tdn}">${esc(l.unit||'')}</td>`
-        + `<td style="${MD.tdr}">${p==null?'ご提示ください':(l.cur==='USD'?'US$':'¥')+numf(p)}</td>`
+        + (p==null ? `<td style="${MD.tdr};white-space:normal">ご提示ください</td>`
+                    : `<td style="${MD.tdr}">${(l.cur==='USD'?'US$':'¥')+numf(p)}</td>`)
         + `<td style="${MD.tdr}">${amt==null?'—':(l.cur==='USD'?usd(amt):'¥'+numf(Math.round(amt)))}</td>`
-        + (hasDue?`<td style="${MD.tdc}">${esc(l.due||'')}</td>`:'') + '</tr>';
+        + (hasDue?`<td style="${MD.tdc}">${wbr(l.due||'')}</td>`:'') + '</tr>';
     }).join('');
     const tax = Math.floor(net*0.1);
     // 並びは、もとのFAX版の注文書どおり。
@@ -3092,7 +3137,7 @@
     let extra = '';
     if(isFaxSupplier(o2.supplier)){
       if(o2.faxSentAt) extra = '　この注文書はもうFAX済みです。訂正版を送る場合は「注文書を見る」から出し直してください。';
-      else { await storeFaxHtml(o2); extra = '　自動FAXの中身も作り直しました。'; }
+      else { const put = await storeFaxHtml(o2); extra = put ? '　自動FAXの中身も作り直しました。' : ('　' + (storeFaxHtml.why || '自動FAXの中身を作り直せませんでした。')); }
     } else if(isMailSupplier(o2.supplier)){
       if(o2.mailSentAt) extra = '　この注文書はもうメール送信済みです。訂正版を送る場合は「注文書を見る」から出し直してください。';
       else { await storeMailQ(o2); extra = '　自動メールの中身も作り直しました。'; }
@@ -3289,7 +3334,7 @@
       }
       el('d-msg2').textContent = put
         ? '自動FAXに載せました。' + (o.status === 'pending' ? '承認されると送信されます。' : 'まもなく送信されます。')
-        : '載せられませんでした（FAXの仕入先でないか、注文書が大きすぎます）。';
+        : (storeFaxHtml.why || '載せられませんでした（FAXの仕入先でないか、注文書が大きすぎます）。');
       return;
     }
     if(nid){
