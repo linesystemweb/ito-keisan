@@ -675,7 +675,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-12-07 v57';
+  const APP_VER     = '2026-12-14 v58';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -2867,6 +2867,8 @@
       doc : `font-family:'Yu Gothic','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;`
           + `color:#000;font-size:${base}px;line-height:1.6`,
       td  : `border-bottom:1px solid #ccc;${pad};vertical-align:top;word-break:keep-all;overflow-wrap:break-word`,
+      // 規格・荷姿・納期の欄。スペースのない長い文字（0.102/0.125/…）も欄の中で折り返す
+      tdc : `border-bottom:1px solid #ccc;${pad};vertical-align:top;overflow-wrap:anywhere;word-break:normal`,
       tdn : `border-bottom:1px solid #ccc;${pad};vertical-align:top;white-space:nowrap`,
       tdr : `border-bottom:1px solid #ccc;${pad};vertical-align:top;text-align:right;white-space:nowrap`,
       th  : `border-bottom:2px solid #000;${pad};font-size:.84em;letter-spacing:.04em;word-break:keep-all`
