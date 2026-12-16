@@ -650,6 +650,16 @@
     if(!m) return s;
     return m[3] ? `${m[1]}年${+m[2]}月${+m[3]}日` : `${m[1]}年${+m[2]}月`;
   }
+  // 表が日付に変えてしまった納期（Mon Feb 01 2027 00:00:00 GMT+0900 や 2027-01-31T15:00:00.000Z）を
+  // 2027年2月1日 に戻す。ふつうの文字（納期ご連絡願います。2/1着 など）はそのまま。
+  function dueText(v){
+    if(v == null) return '';
+    const s = String(v).trim();
+    if(!/^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{4} \d{2}:\d{2}:\d{2} GMT/.test(s)
+       && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return s;
+    const p = jstParts(s);
+    return p ? `${p.year}年${+p.month}月${+p.day}日` : s;
+  }
   // 2026-10-30T06:48:12.000Z → 2026年10月30日 15:48（日本時間）
   const jdatetime = v => {
     const s = String(v||'').trim();
@@ -675,7 +685,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-12-16 v61';
+  const APP_VER     = '2026-12-16 v62';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -798,6 +808,12 @@
       if(!r || !r.ok){ banner((r && r.error) || '保管サーバを読めませんでした。'); return false; }
       M = { items: r.items || [], suppliers: r.suppliers || [], staff: r.staff || [] };
       orders = r.orders || [];
+      // 納期に「2027年2月1日」と入れると、保管先の表が日付に変えて
+      // 「Mon Feb 01 2027 00:00:00 GMT+0900」の形で返ってくることがある。読み込んだ時点で日本語の日付に戻す。
+      orders.forEach(o => {
+        o.due = dueText(o.due);
+        (o.lines || []).forEach(l => { l.due = dueText(l.due); });
+      });
       const t = r.settings || {};
       settings = {
         kind: 'approval',
