@@ -675,7 +675,7 @@
   const MSAL_CLIENT = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
   const MSAL_TENANT = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
   const SCOPES      = ['User.Read'];
-  const APP_VER     = '2026-12-14 v60';
+  const APP_VER     = '2026-12-16 v61';
 
   let orders = [], customItems = [], customSups = [], customStaff = [], priceUpdates = [], readOnly = false;
   let slips = [];   // メールから読み取った入荷伝票（確認待ち）
@@ -2928,11 +2928,22 @@
     const hasDue  = o.lines.some(l=>String(l.due||'').trim());
     // 商品コードが1つも無い注文は、その分を規格欄に回す（長い規格が読みやすくなる）
     const hasCode = o.lines.some(l=>l.name && String(l.code||'').trim());
-    const hasUsd  = o.lines.some(l=>l.name && l.cur==='USD');
+    // 単価・金額の欄は、実際に印字する一番長い文字に合わせて広げる
+    // （¥11,846 のような5桁の円単価や US$4.25 のドル建てでも、隣の欄に重ならないように）
+    const priceTxt = l => { const p = l.priceFixed ?? l.price; return p==null ? '' : (l.cur==='USD'?'US$':'¥')+numf(p); };
+    const amtTxt   = l => { const p = l.priceFixed ?? l.price; const a = (l.qty!=null && p!=null) ? l.qty*p : null;
+                            return a==null ? '—' : (l.cur==='USD' ? usd(a) : '¥'+numf(Math.round(a))); };
+    const named = o.lines.filter(l=>l.name);
+    const maxLen = f => named.reduce((m,l)=>Math.max(m, f(l).length), 0);
+    // 荷姿（TS500ボビン など）も、数字の途中で折り返さない幅にする（全角は2文字分で数える）
+    const vis    = v => Array.from(String(v||'')).reduce((n,c)=>n + (c.charCodeAt(0) > 0xff ? 2 : 1), 0);
+    const packW  = Math.min(16, Math.max(9, Math.ceil(named.reduce((m,l)=>Math.max(m, vis(l.pack)), 0) * 1.05)));
+    const qtyW   = Math.max(10, Math.ceil(maxLen(l=>numf(l.qty)) * 1.9));
+    const priceW = Math.max(9,  Math.ceil(maxLen(priceTxt) * 1.9));
+    const amtW   = Math.max(13, Math.ceil(maxLen(amtTxt)   * 1.9));
     const head = [['No','c',4],['商品コード','l',hasCode?19:9],['商品名','l',27],['規格','l',hasCode?12:22]]
-      .concat(hasPack?[['荷姿','l',9]]:[])
-      // ドル建て（US$4.25 など）は文字が長いので、単価・金額の欄を少し広げる
-      .concat([['数量','r',10],['単位','l',6],['単価','r',hasUsd?11:9],['金額','r',hasUsd?15:13]])
+      .concat(hasPack?[['荷姿','l',packW]]:[])
+      .concat([['数量','r',qtyW],['単位','l',6],['単価','r',priceW],['金額','r',amtW]])
       .concat(hasDue?[['納期・着指定','l',11]]:[]);
     const sum = head.reduce((a,x)=>a+x[2],0);
     const ths = head.map(x=>`<th width="${(x[2]*100/sum).toFixed(1)}%" style="${MD.th};text-align:${x[1]==='r'?'right':'left'}">${x[0]}</th>`).join('');
