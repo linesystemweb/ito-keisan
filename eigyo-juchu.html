@@ -96,6 +96,11 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
 .modal .pend{background:#fff3d6;color:#6b4200}
 .prevbox{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#f3f4f6;margin:8px 0 12px;position:relative}
 .prevbox .scaler{transform-origin:top left}
+.prevbox{cursor:zoom-in}
+.prevbox .zhint{position:absolute;right:8px;bottom:8px;background:rgba(17,24,39,.78);color:#fff;font-size:12px;padding:4px 9px;border-radius:999px;pointer-events:none}
+.prevbox.big{overflow:auto;-webkit-overflow-scrolling:touch;cursor:zoom-out;height:68vh!important;background:#d9dde3}
+.prevbox.big .scaler{transform:none!important;width:794px}
+.prevbox.big .cpage{margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .copyStage{position:fixed;left:-10000px;top:0;pointer-events:none}
 .cpage{width:794px;height:1123px;background:#fff;color:#111;box-sizing:border-box;padding:56px 60px 48px;font:14px/1.5 "Hiragino Sans","Yu Gothic","Meiryo",sans-serif;position:relative}
 .cpage h1{font-size:28px;letter-spacing:.4em;text-align:center;margin:0 0 22px;font-weight:700}
@@ -290,7 +295,7 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
 <script>
 'use strict';
 /* ───────── 設定（ここだけ書き換える） ───────── */
-const APP_VER = '2026-12-13 11:00';
+const APP_VER = '2026-12-18 10:00';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzx-wuyWsugAP49jGpPz0q5JG-srsYy2Il59vz_I5Pz9WLv9D4DXs8vIPbuyb8fb1z7/exec';
 const CLIENT_ID = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
 const TENANT_ID = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
@@ -642,12 +647,20 @@ function openCopy(o, head) {
   $('#cmDone').innerHTML = head || '';
   $('#cmTo').textContent = `${o.chokuso ? o.chokuso.name : ''} 様あて／${(o.lines || []).length}品目`;
   // 1ページ目の見た目を小さく表示
-  const box = $('#cmPrev'); box.innerHTML = `<div class="scaler">${copyPagesHtml(o)}</div>`;
-  box.querySelectorAll('.cpage').forEach((pg, i) => { if (i) pg.remove(); });
+  const box = $('#cmPrev'); box.classList.remove('big');
+  box.innerHTML = `<div class="scaler">${copyPagesHtml(o)}</div><span class="zhint">🔍 タップで拡大</span>`;
+  // 小さい表示では1ページ目だけ見せる（拡大したら全ページ）
+  box.querySelectorAll('.cpage').forEach((pg, i) => { if (i) pg.style.display = 'none'; });
   $('#cmState').textContent = '控えを作っています…'; $('#cmShare').disabled = $('#cmMail').disabled = true;
   $('#copyModal').classList.remove('hidden');
   const w = box.clientWidth || 320, sc = w / 794; const sclr = box.querySelector('.scaler');   // 表示してから幅を測る
   sclr.style.transform = `scale(${sc})`; box.style.height = Math.round(1123 * sc) + 'px';
+  box.onclick = () => {
+    const big = box.classList.toggle('big');
+    box.querySelectorAll('.cpage').forEach((pg, i) => { if (i) pg.style.display = big ? '' : 'none'; });
+    box.querySelector('.zhint').textContent = big ? '🔍 タップで戻す' : '🔍 タップで拡大';
+    box.scrollTop = 0; box.scrollLeft = 0;
+  };
   const me = CM;
   me.building = buildCopyPdf(o).then(b => {
     me.blob = b; me.building = null;
