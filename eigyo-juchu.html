@@ -295,7 +295,11 @@ footer{color:#98a0ad;font-size:11px;text-align:center;margin:12px 0}
 <script>
 'use strict';
 /* ───────── 設定（ここだけ書き換える） ───────── */
-const APP_VER = '2026-12-18 10:00';
+const APP_VER = '2026-12-18 15:00';
+/** POSの出庫予定は1つの受注NOに明細NO 1〜10 まで。11行目からは次の受注NO（サーバが番号をまとめて取っておく） */
+const MAX_LINES_PER_NO = 10;
+/** 受注NOの表示。複数の番号を使う受注は 261218600〜603 */
+function noText(no, cnt) { cnt = Number(cnt) || 1; return cnt > 1 ? `${no}〜${String(Number(no) + cnt - 1).slice(-3)}` : String(no); }
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzx-wuyWsugAP49jGpPz0q5JG-srsYy2Il59vz_I5Pz9WLv9D4DXs8vIPbuyb8fb1z7/exec';
 const CLIENT_ID = 'eef3e056-c0ec-4501-8008-b8a0a7ced644';
 const TENANT_ID = '54efa9ea-75a9-4b0d-ad14-2e6024872820';
@@ -557,7 +561,7 @@ function printOrder(o) {
   $('#print').innerHTML = `
     <h1>受注確認書</h1>
     <div class="meta">
-      <div class="box"><b>受注NO</b>${o.no ? esc(o.no) : o.pending ? '<span class="draft">送信待ち（電波が戻ると付きます）</span>' : '<span class="draft">未送信（下書き）</span>'}</div>
+      <div class="box"><b>受注NO</b>${o.no ? esc(noText(o.no, o.noCnt)) : o.pending ? '<span class="draft">送信待ち（電波が戻ると付きます）</span>' : '<span class="draft">未送信（下書き）</span>'}</div>
       <div class="box"><b>注文日付</b>${esc(slashDate(o.chumon))}</div>
       <div class="box"><b>伝票日付（売上日）</b>${esc(slashDate(o.uriage))}</div>
     </div>
@@ -574,7 +578,7 @@ function printOrder(o) {
 function draftAsOrder() { return { no: '', chumon: today(), uriage: D.uriage, choai: D.choai, chokuso: D.chokuso, lines: D.lines, biko: D.biko, staff: ME && ME.name }; }
 function rowAsOrder(r) {
   const c = M.cust.get(r['直送先コード']) || {};
-  return { no: r['受注NO'], chumon: r['注文日付'], uriage: r['売上日'], choai: { code: r['帳合先コード'], name: r['帳合先名'], niji: r['二次店コード'] || '', nijiName: r['二次店名'] || '' },
+  return { no: r['受注NO'], noCnt: Number(r['受注NO数']) || 1, chumon: r['注文日付'], uriage: r['売上日'], choai: { code: r['帳合先コード'], name: r['帳合先名'], niji: r['二次店コード'] || '', nijiName: r['二次店名'] || '' },
     chokuso: { code: r['直送先コード'], name: r['直送先名'], addr: c.addr, tel: c.tel }, lines: r.lines, biko: r['備考'], staff: r['営業担当'] };
 }
 
@@ -597,7 +601,7 @@ const ROWS_PER_PAGE = 20;
 function copyPagesHtml(o) {
   const lines = o.lines || [], pages = Math.max(1, Math.ceil(lines.length / ROWS_PER_PAGE));
   const total = lines.reduce((s, l) => s + Number(l.qty), 0);
-  const noTxt = o.no ? esc(o.no) : '受付中（番号は後ほど）';
+  const noTxt = o.no ? esc(noText(o.no, o.noCnt)) : '受付中（番号は後ほど）';
   let html = '';
   for (let p = 0; p < pages; p++) {
     const part = lines.slice(p * ROWS_PER_PAGE, (p + 1) * ROWS_PER_PAGE);
@@ -640,7 +644,7 @@ async function buildCopyPdf(o) {
   } catch (e) { COPY_ERR = 'PDFに変換できませんでした：' + e.message; return null; }
   finally { stage.innerHTML = ''; }
 }
-function copyFileName(o) { return `ご注文控え(${o.no || '受付中'}).pdf`; }
+function copyFileName(o) { return `ご注文控え(${o.no ? noText(o.no, o.noCnt).replace('〜', '-') : '受付中'}).pdf`; }
 let CM = null;   // { o, blob, building }
 function openCopy(o, head) {
   CM = { o, blob: null, building: null };
@@ -671,7 +675,7 @@ function openCopy(o, head) {
 }
 function closeCopy() { CM = null; $('#copyModal').classList.add('hidden'); }
 function copyMailText(o) {
-  return `${o.chokuso ? o.chokuso.name : ''} 様\n\nいつもお世話になっております。\nご注文いただいた内容の控えをお送りします${o.no ? '（受注NO ' + o.no + '）' : ''}。\nご確認のほど、よろしくお願いいたします。\n\n${COMPANY.name}\n担当：${o.staff || ''}\n${COMPANY.tel}`;
+  return `${o.chokuso ? o.chokuso.name : ''} 様\n\nいつもお世話になっております。\nご注文いただいた内容の控えをお送りします${o.no ? '（受注NO ' + noText(o.no, o.noCnt) + '）' : ''}。\nご確認のほど、よろしくお願いいたします。\n\n${COMPANY.name}\n担当：${o.staff || ''}\n${COMPANY.tel}`;
 }
 /** kind: 'line'（LINEなど）／'mail'（メール） */
 async function shareCopy(kind) {
@@ -680,9 +684,9 @@ async function shareCopy(kind) {
   if (!blob) return toast(COPY_ERR || 'PDFを作れませんでした', true);
   const name = copyFileName(o);
   const file = new File([blob], name, { type: 'application/pdf' });
-  const subject = `ご注文控え${o.no ? '（受注NO ' + o.no + '）' : ''}`;
+  const subject = `ご注文控え${o.no ? '（受注NO ' + noText(o.no, o.noCnt) + '）' : ''}`;
   const text = kind === 'mail' ? copyMailText(o)
-    : `${o.chokuso ? o.chokuso.name : ''} 様\nご注文の控えをお送りします${o.no ? '（受注NO ' + o.no + '）' : ''}。\n${COMPANY.name}`;
+    : `${o.chokuso ? o.chokuso.name : ''} 様\nご注文の控えをお送りします${o.no ? '（受注NO ' + noText(o.no, o.noCnt) + '）' : ''}。\n${COMPANY.name}`;
   // スマホ：共有画面を開く（LINE・メールなどを選べる。メールならPDFが添付された状態で開く）
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: subject, text }); return; }
@@ -724,10 +728,10 @@ async function send() {
   const b = $('#btnSend'); b.disabled = true; b.textContent = '送信中…';
   try {
     const j = await api('submit', { order: payload }, { timeout: 20000 });
-    const done = Object.assign(view, { no: j.no });
+    const done = Object.assign(view, { no: j.no, noCnt: j.noCount || 1 });
     LS.set('ej_last', done);
     D = newDraft(); save(); renderHead();
-    openCopy(done, `<div class="done">✓ 送信しました。受注NO ${esc(j.no)}${j.notified === false ? '<br><span style="font-weight:400">（Teamsへの通知はできませんでした）</span>' : ''}</div>`);
+    openCopy(done, `<div class="done">✓ 送信しました。受注NO ${esc(noText(j.no, j.noCount))}${j.notified === false ? '<br><span style="font-weight:400">（Teamsへの通知はできませんでした）</span>' : ''}</div>`);
   } catch (e) {
     if (e.offline) {
       enqueue(payload, view);
@@ -755,7 +759,7 @@ async function flush(manual) {
       try {
         const j = await api('submit', { order: it.payload }, { interactive: !!manual, timeout: 30000 });
         OUT = OUT.filter(x => x.id !== it.id); saveOut();
-        sent.push(j.no); LS.set('ej_last', Object.assign({}, it.view, { no: j.no, pending: false }));
+        sent.push(j.no); LS.set('ej_last', Object.assign({}, it.view, { no: j.no, noCnt: j.noCount || 1, pending: false }));
         needLogin = false;
       } catch (e) {
         if (e.offline) break;
@@ -810,9 +814,10 @@ function orderCard(r, opt = {}) {
   return `<div class="ord" data-no="${esc(r['受注NO'])}">
     <div class="hd">
       ${opt.check ? `<input type="checkbox" class="sel" ${opt.checked ? 'checked' : ''} style="margin-top:4px">` : ''}
-      <div class="t"><b>No.${esc(r['受注NO'])}</b> <span class="pill st-${esc(r['状態'])}">${esc(r['状態'])}</span><br>
+      <div class="t"><b>No.${esc(noText(r['受注NO'], r['受注NO数']))}</b> <span class="pill st-${esc(r['状態'])}">${esc(r['状態'])}</span><br>
         <span class="muted">帳合</span> ${esc(r['帳合先名'])}${r['二次店コード'] ? '／二次 ' + esc(r['二次店名']) : ''}　<span class="muted">直送</span> ${esc(r['直送先名'])}<br>
         <span class="muted">伝票日付 ${esc(slashDate(r['売上日']))}／注文 ${esc(slashDate(r['注文日付']))}／${esc(r['営業担当'])}／${r['明細数']}行 ${r['合計数量']}個</span>
+        ${Number(r['受注NO数']) > 1 ? `<br><span class="muted">${r['明細数']}行あるので、POSには10行ずつ ${Number(r['受注NO数'])} つの受注NOに分けて書き出します</span>` : ''}
         ${r['備考'] ? `<br><span class="muted">備考</span> ${esc(r['備考'])}` : ''}
         ${r['取込日時'] ? `<br><span class="muted">取込 ${esc(r['取込日時'])} ${esc(r['取込者'])}</span>` : ''}
       </div>
@@ -874,13 +879,18 @@ function selectedShip() { return [...document.querySelectorAll('#vShip .ord')].f
 function updShipSel() { const s = selectedShip(); $('#shipSel').textContent = `${s.length} 件／${s.reduce((n, r) => n + (r.lines || []).length, 0)} 行を選択中`; }
 function impRows(orders) {
   const out = [];
-  orders.forEach(r => r.lines.forEach(l => out.push({
-    受注NO: Number(r['受注NO']), 明細NO: l.seq, 注文日付: r['注文日付'], 売上日: r['売上日'],
+  orders.forEach(r => r.lines.forEach(l => {
+   // 10行を超える受注は、11行目から次の受注NO・明細NO 1 に（受注NO数が無い古い受注は今までどおり）
+   const cnt = Number(r['受注NO数']) || 1, k = Math.floor((l.seq - 1) / MAX_LINES_PER_NO);
+   const split = cnt > 1 && k < cnt;
+   out.push({
+    受注NO: Number(r['受注NO']) + (split ? k : 0), 明細NO: split ? (l.seq - 1) % MAX_LINES_PER_NO + 1 : l.seq, 注文日付: r['注文日付'], 売上日: r['売上日'],
     特約店コード: r['帳合先コード'], 特約店名: r['帳合先名'], 二次店コード: r['二次店コード'] || '', 二次店名: r['二次店名'] || '',
     直送先コード: r['直送先コード'], 直送先名: r['直送先名'], 発送先コード: r['直送先コード'], 発送先名: r['直送先名'],
     JANコード: l.jan || '', JANコード省略: (l.jan || '').slice(-6), 品名コード: l.code, 品名名称: l.name, 出荷予定数: Number(l.qty),
     処理区分1: '', 処理区分2: '', 処理区分名: r['備考'] || '', 出荷実績数: null, 出荷予定残数: null, 完了区分: '', 処理結果: ''
-  })));
+   });
+  }));
   return out;
 }
 function excelSerial(s) { const [y, m, d] = String(s).split('-').map(Number); return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5; }
